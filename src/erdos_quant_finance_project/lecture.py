@@ -1,8 +1,9 @@
 """Load the boot camp's final option-pricing library (Lecture 12) from a local clone.
 
 The lecture repository (github.com/TheErdosInstitute/quant-finance) has no licence file, so the
-library is imported from the clone rather than copied here (analysis_plan.md §4). Point
-ERDOS_LECTURE12 at the folder holding option_pricing.py if the clone lives elsewhere.
+library is imported from the clone rather than copied here (analysis_plan.md §4). By default the
+clone is expected next to the project folder; point ERDOS_LECTURE12 at the folder holding
+option_pricing.py if it lives elsewhere.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import os
 from functools import cache
 from pathlib import Path
 
-DEFAULT = Path(r"D:\My Code\quant-finance\Fall 2026\Lecture 12")
+DEFAULT = Path(__file__).resolve().parents[3] / "quant-finance" / "Fall 2026" / "Lecture 12"
 VERSION = "2026.11.02.1"  # commit b2709e9, 2026-11-03
 
 

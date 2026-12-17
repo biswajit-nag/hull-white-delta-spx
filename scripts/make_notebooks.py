@@ -40,7 +40,9 @@ NOTEBOOKS["00"] = ("00_the_story", [
     md(r"""
 # 00 · The story: does Hull and White's minimum-variance delta hedge SPX options better?
 
-*A pre-registered model validation on SPX option quotes, 2011–2023.*
+*A model validation on SPX option quotes, 2011–2023.*
+
+**Verdict: inconclusive on the pre-specified 2020 test.** The correction usually reduced hedging error over 2011–2023, but its advantage faded in 2022–2023. An exploratory single-constant correction achieved similar annual Gains to the three-coefficient model; the study did not establish equivalence.
 
 This notebook tells the project's whole story, in the order of the executive summary ([`EXECUTIVE_SUMMARY.md`](../EXECUTIVE_SUMMARY.md)), with more detail. It recomputes the principal results from the committed tables in `results/`, and points to the detail notebooks or sources for the other numbers. Hull and White's published Gains, for example, are quotations, and the out-of-the-money comparison comes from notebook 09. Each section names the notebooks that hold the detail:
 
@@ -57,6 +59,7 @@ This notebook tells the project's whole story, in the order of the executive sum
 | 4.5 Extensions and published benchmarks | 10 (books, held positions, data starvation), 11 (stocks and ETFs), 08 (short-dated options), 09 (the published Gains) |
 | 5. Financial interpretation | 05 (where the error comes from), 06, 09, 10 |
 | 6. Assumptions, limitations and failure modes | the failure modes in 04, 05, 06, 07, 08 and 11; the assumption checks in 02, 03, 04, 05, 08, 09 and 10 (the table's last column names them per assumption) |
+| 7. Validation conclusion | this notebook |
 
 The finance is explained where it first appears, with the boot camp's lectures cited where they cover it. [`REPRODUCING.md`](../REPRODUCING.md) gives the steps to re-run this notebook.
 """),
@@ -91,15 +94,15 @@ def median_1523(rule, base, window=12):
     md(r"""
 ## Bottom line
 
-Does adjusting the Black–Scholes delta for changing volatility improve daily SPX option hedges? A dealer hedges each option by holding delta units of the index. The Black–Scholes delta treats volatility as fixed, although implied volatility, the volatility consistent with an option's price, tends to rise when the index falls. Hull and White's minimum-variance delta corrects for this response, using monthly regressions on past prices. Its Gain is the fraction of the Black–Scholes delta's squared one-day hedging error that it removes.
+Does adjusting the Black–Scholes delta for changing volatility improve daily SPX option hedges? A dealer can hedge market exposure with an instrument such as index futures; here the index change itself serves as a frictionless proxy. The Black–Scholes delta treats volatility as fixed, although implied volatility, the volatility consistent with an option's price, tends to rise when the index falls. Hull and White's minimum-variance delta corrects for this response, using monthly regressions on past prices. Its normalized Gain is the fraction of the Black–Scholes delta's squared one-day hedging error that it removes, after dividing each error by the starting index level.
 
-The pre-registered SPX 2020 test is inconclusive. The minimum-variance delta removed 18.5% of the squared error for calls and 12.0% for puts. But the March 2020 crash leaves 95% intervals spanning about −0.4 to +0.46, so neither an improvement nor a loss is established. The verdict rule was committed before any 2020 hedging outcome was computed. All 11 pre-specified robustness variants preserve the verdict.
+The pre-specified SPX 2020 test is inconclusive. The minimum-variance delta removed 18.5% of the normalized squared error for calls and 12.0% for puts (22.2% and 19.0% in squared dollars per contract). The mean monthly Gains were only 0.006 and 0.003. The March 2020 crash concentrated the error in a few sessions, and the 95% intervals, about −0.36 to +0.46 for calls and −0.45 to +0.46 for puts, allow substantial gains and losses, so neither an improvement nor a loss is established; the plan included no advance power calculation. The verdict rule was committed before any 2020 hedging outcome was computed. All 11 pre-specified robustness variants preserve the verdict, though wide intervals limit what that agreement establishes.
 
-Repeated out of sample over 2011–2023, with monthly fits on the preceding 12 months, the correction usually helps. Its median yearly Gain over 2015–2023, the span common to all fitting windows, is 0.12 for calls and 0.10 for puts. In no year is it significantly worse than Black–Scholes. Its advantage disappears in 2022–2023, as implied volatility became less responsive to index moves.
+Repeated out of sample with monthly fits on the preceding 12 months, the correction usually helps: its median yearly normalized Gain is 15.1% for calls and 12.0% for puts over 2011–2023, and 12.4% and 10.0% over 2015–2023, the span common to all fitting windows. Gains are near zero or negative in 2022–2023, coinciding with a weaker response of implied volatility to index moves.
 
-Simpler rules do almost as well. One fitted constant correction gives essentially the same Gain as the three-coefficient form. Machine-learning corrections add no material improvement, and two fail badly in the crash. Ruf and Wang's fixed 0.9/1.1 scaling, an unfitted rule of thumb read off their results, matches the minimum-variance delta's median Gain but fails in 2022–2023.
+An exploratory constant correction achieved similar annual Gains to the three-coefficient model; the study did not establish equivalence. Against the two pre-specified scaling rules, pointwise intervals favour the minimum-variance delta in many years (§4.3). The fixed scaling has similar medians over 2015–2023 but larger losses in 2022–2023. The tested machine-learning corrections add little, and two using market features fail badly during the crash.
 
-Figure 1 below shows the stability evidence: the yearly Gain of the minimum-variance delta over the Black–Scholes delta, for calls and puts, with 12-, 36- and 60-month fits and 95% session-block bootstrap intervals. Grey marks the clean held-out years (2011–2013 and 2021–2023), which no earlier step had touched; orange marks the pre-registered test year, 2020.
+Figure 1 below shows the stability evidence: the yearly normalized Gain of the minimum-variance delta over the Black–Scholes delta, for calls and puts, with 12-, 36- and 60-month fits and 95% session-block bootstrap intervals. Grey marks years whose hedging outcomes the project had not previously used (2011–2013 and 2021–2023); orange marks the pre-specified 2020 test.
 """),
     code(r"""
 x = G[(G.rule == "R2") & (G.base == "R1")]
@@ -119,7 +122,7 @@ plt.tight_layout(); plt.show()"""),
     md(r"""
 ## 1. The problem
 
-A delta hedge (Lectures 6–8) offsets an option's index exposure. A dealer who holds one option and shorts h units of the index from one close to the next earns Δf − h·ΔS, where Δf is the option's price change and ΔS the index's. The Black–Scholes delta, δ_BS = ∂f/∂S, offsets the index move to first order if volatility does not move. Lecture 7 builds this hedge and Lecture 8 backtests it.
+A delta hedge (Lectures 6–8) offsets an option's index exposure. For a long option hedged by shorting h units of the index from one close to the next, with the index change as a frictionless proxy for a tradable hedge such as index futures, the hedging error is Δf − h·ΔS, where Δf is the option's price change and ΔS the index's. The Black–Scholes delta, δ_BS = ∂f/∂S, offsets the index move to first order if volatility does not move. Lecture 7 builds this hedge and Lecture 8 backtests it.
 
 Implied volatility moves with the index: on average, it tends to rise when the index falls. Lecture 11's SPY smiles show the related skew across strikes. An option's sensitivity to volatility is its vega, ν = ∂f/∂σ (Lecture 6). If a 1% fall in the index raises implied volatility by a predictable amount, part of the option's vega exposure is really index exposure, and a hedge can neutralize it.
 
@@ -181,7 +184,7 @@ The sample requires at least 14 days to expiry, an absolute delta of 0.05–0.95
 The vendor's data needed care (notebook 01; every rule is in `DATA.md`):
 
 - **Volume.** Through 2021 the vendor never records a volume above 999, and an empty volume can mean 1,000 or more contracts traded. An empty volume with a positive last-trade price is read as traded. A naive "volume > 0" filter would drop the busiest contracts.
-- **Timing.** The option quotes are synchronous with neither the official close nor the vendor's own index snapshot. Their parity-implied index level sits a median 3.3 basis points (bp) from the close in 2019–2020. Two sensitivities use the other levels (§4.1).
+- **Timing.** The options' parity-implied index level sits a median 3.3 basis points (bp) from the close in 2019–2020. That raises doubts about the quotes' synchronization with the official close and the vendor's snapshot, though the short-dated forward used here also includes carry. Two sensitivities use the other levels (§4.1).
 - **Calendar.** Pairs are formed across NYSE sessions, not the vendor's dates: 35 SPX sessions are missing from the files, and 12 holiday rows are after-close snapshots of the previous session.
 - **April 2019.** On 2019-04-04 to 04-16 the vendor's expiry stamps shift by a day; pairs touching the window are excluded, without repair.
 """),
@@ -212,17 +215,17 @@ Here $T$ is the time to expiry in years. The $1/S$ factor makes volatility respo
 
 Each expiry's forward and discount factor come from put–call parity at the mid quotes, so no rate or dividend yield is assumed. Implied volatilities come from the boot camp's Lecture 12 solver, and the Greeks are Black–Scholes at each option's own implied volatility (notebook 02).
 
-For a hedge ratio $h$, the error is $e=(\Delta f-h\Delta S)/S$, where $\Delta f$ is the option's price change and $S$ the day-one index level. The Gain of a rule is $1-\mathrm{SSE}(\mathrm{rule})/\mathrm{SSE}(\mathrm{Black\text{–}Scholes})$, using sums of squared errors on identical pairs. Since the root-mean-square (RMS) error scales as $\sqrt{1-\text{Gain}}$, a Gain of 0.10 means 10% less squared error, or about 5% lower RMS error (computed below).
+For a hedge ratio $h$, the error is $e=(\Delta f-h\Delta S)/S$, where $\Delta f$ is the option's mid-price change and $S$ the day-one index level; all Gains use this normalization unless labelled as dollar comparisons. The Gain of a rule is $1-\mathrm{SSE}(\mathrm{rule})/\mathrm{SSE}(\mathrm{Black\text{–}Scholes})$, using sums of squared errors on identical pairs. Since the root-mean-square (RMS) error scales as $\sqrt{1-\text{Gain}}$, a Gain of 0.10 means 10% less squared error, or about 5% lower RMS error (computed below). The pooled Gain weights monthly Gains by each month's Black–Scholes squared error; the mean monthly Gain gives each month equal weight.
 
 Monthly fits use trailing 12-month windows, with 36- and 60-month alternatives. Each fit hedges only the following month, and training pairs must end before the test month starts. No fit sees its own outcomes.
 
 Before 2020 was opened, a rehearsal on 2018–2019 and a dry run of the test script on 2019 checked the code and the model's form (notebook 03). The analysis plan, `analysis_plan.md`, was committed (77b030e) before any 2020 hedging outcome was computed. It fixed the endpoints, the verdict table and the thresholds ("material" means a Gain of at least 0.05).
 
-The walk-forward repeats this chronological protocol over 2011–2023. Its untouched years, 2011–2013 and 2021–2023, are the clean held-out evidence. The other years had been used for fitting, rehearsal or the test before the walk-forward ran, as the ledger below records.
+The walk-forward repeats this chronological protocol over 2011–2023. The project had not previously used hedging outcomes for 2011–2013 or 2021–2023, grouped by hedge-start date; the earlier years overlap the published studies' samples, and only 2021–2023 are later than both. The other years had been used for fitting, rehearsal or the test before the walk-forward ran, as the ledger below records.
 
-Bootstrap intervals resample trading days rather than options, because all options on a day share that day's index move. We use a circular block bootstrap of sessions, blocks of 10, 10,000 draws (plan §9). For the rehearsal's coefficients, standard errors clustered by session are 4.5–34 times the ordinary estimates that treat options as independent (notebook 03). Yearly and episode significance is pointwise and not adjusted for multiple comparisons.
+Bootstrap intervals resample trading days rather than options, because all options on a day share that day's index move. We use a circular block bootstrap of sessions, blocks of 10, 10,000 draws (plan §9). For the rehearsal's coefficients, standard errors clustered by session are 4.5–34 times the ordinary estimates that treat options as independent (notebook 03). Yearly and episode intervals are pointwise, without adjustment for multiple comparisons.
 
-The exploratory analyses are all descriptive, and most were specified after 2020 had been seen. They cover the additional rules, an SPY replication, parameter stability, the polynomial degree and the maturity scaling, the correction's level and shape, the published benchmarks, books, 5- and 10-day held positions, reduced training data, short-dated options, and five stocks and ETFs. Stress episodes are defined from the S&P 500 close alone: 20-day realized volatility above 25%, or a peak-to-trough drawdown of at least 10%. Episode Gains use the walk-forward's fits, and stress and calm sessions are compared by year.
+The exploratory analyses are all descriptive. They cover the additional rules, an SPY replication, parameter stability, the polynomial degree and the maturity scaling, the correction's level and shape, the published benchmarks, books, 5- and 10-day held positions, reduced training data, short-dated options, and five stocks and ETFs. The original plan already included the walk-forward, a degree 0–3 polynomial check in the rehearsal and a boosted challenger. The fuller polynomial and LightGBM comparisons (§§16.7–16.8) were committed on 5 November before their own runs, after earlier 2020 results were available, and the plan's log records those results as seen. Stress episodes are defined from the S&P 500 close alone: 20-day realized volatility above 25%, or a peak-to-trough drawdown of at least 10%. Episode Gains use the walk-forward's fits, and stress and calm sessions are compared by year.
 """),
     code(r"""
 for g in (0.05, 0.10, 0.15, 0.25):
@@ -234,7 +237,7 @@ with pd.option_context("display.max_colwidth", 140):
 
 ### 4.1 The confirmatory test (detail: notebooks 04 and 05)
 
-The pre-registered verdict for 2020 is Inconclusive: neither option type's 95% lower bound is above zero. The plan's hypothesis H1 needed both lower bounds of the Gain over Black–Scholes above zero. The minimum-variance delta is not distinguished from either scaling rule. The first row of the table is the primary analysis; the other 11 are the pre-specified robustness variants.
+The verdict for 2020 under the pre-specified rule is Inconclusive: neither option type's 95% lower bound is above zero. The plan's hypothesis H1 needed both lower bounds of the Gain over Black–Scholes above zero. The minimum-variance delta is not distinguished from either scaling rule. The first row of the table is the primary analysis; the other 11 are the pre-specified robustness variants.
 """),
     code(r"""
 v = pd.read_csv(R / "2020/verdict.csv")
@@ -260,9 +263,9 @@ The variants are:
 
 All tested variants remain inconclusive; wide intervals limit what that agreement establishes. The point Gains move more: the spread screen gives 0.095 / −0.028, the options' own index level 0.147 / 0.219, and bid or ask marks about 0.15 / 0.10.
 
-The pre-registered timing diagnostic (plan §8) compares the primary with sensitivity A: the call Gain falls by 0.038 and the put Gain rises by 0.099. Changes in opposite directions are consistent with the timing mismatch between the option quotes and the close, though they do not identify it.
+The pre-specified timing diagnostic (plan §8) compares the primary with sensitivity A: the call Gain falls by 0.038 and the put Gain rises by 0.099. Changes in opposite directions are consistent with a timing mismatch between the option quotes and the close, though they do not establish one.
 
-The next table compares four alternatives to Black–Scholes in 2020 and across years. Gains are over the Black–Scholes delta. The constant correction was not a 2020 test-year rule; its 2020 values come from the walk-forward, which uses the same 12-month fits as the 2020 test.
+The next table compares four alternatives to Black–Scholes in 2020 and across years. All entries are normalized Gains over the Black–Scholes delta. The constant correction was not a 2020 test-year rule; its 2020 values come from the walk-forward, which uses the same 12-month fits as the 2020 test.
 """),
     code(r"""
 g20 = pd.read_csv(R / "2020/gains.csv").query("variant == 'primary' and base == 'R1'")
@@ -292,11 +295,11 @@ for cp in "CP":
     md(r"""
 **Reading.** Black–Scholes alone removes 92–95% of the unhedged squared error. The minimum-variance correction works on what is left.
 
-The minimum-variance delta lowers the calls' RMS error per contract from \$825 to \$727 (SPX options are \$100 per index point). The dollar figure weights each pair by its index level squared, so the reduction it implies (22% of the squared error for calls, 19% for puts) is not the Gain.
+On the same pairs the reduction in squared-dollar error per contract is 22.2% for calls and 19.0% for puts. Restoring the index level gives more weight to high-index observations than the normalized calculation does.
 
 The stress period, 24 February to 30 April, contains 80–86% of the year's normalized Black–Scholes squared error, and the ten largest sessions contain 65–73%. The call hedges set on 13 March 2020 and closed on 16 March, when the index fell 12%, together account for 30% of that year's total for calls.
 
-The lower bounds sit 0.54 and 0.57 below the point Gains. Given these interval widths, only a Gain above roughly 0.5 could have cleared zero: about twice the 0.23–0.26 Hull and White report. That is why the verdict is Inconclusive rather than negative, and why the walk-forward carries the stability evidence.
+The lower bounds sit 0.54 and 0.57 below the point Gains. These gaps describe the precision achieved in 2020. The plan specified no advance power calculation.
 
 The cumulative squared error through 2020 shows the concentration. The figure is drawn by `scripts/make_figures.py` from the per-pair errors, which are regenerable but not committed.
 """),
@@ -306,14 +309,14 @@ m = pd.concat([pd.read_csv(R / f"2020/monthly_{cp}.csv") for cp in "CP"]).pivot(
 print("Gain of the minimum-variance delta over Black-Scholes, month by month; mean of the monthly Gains:", m.mean().round(3).rename(CP).to_dict())
 m.rename(columns=CP).round(3).T"""),
     md(r"""
-Month by month, the Gain swings from about +0.4 to −0.8. The average of the monthly Gains, Hull and White's aggregation, is about zero. The correction helped from January to March and hurt badly in April.
+Month by month, the Gain swings from about +0.4 to −0.8. The mean of the monthly Gains, Hull and White's aggregation, is 0.006 for calls and 0.003 for puts. The correction helped from January to March and hurt badly in April.
 
 April's fit was the first whose 12-month window contained March 2020, and its put coefficients jumped. But in April, as in August, September and November, even refitting the quadratic correction on that month's own data removed little: 5–8% of the Black–Scholes squared error in April, and under 2% in the other three. These low ceilings are consistent with a weaker spot–volatility relation; the correction fitted on earlier data added error instead (notebook 04). The crash in the window is not the whole story: May and June, with the same crash in their windows, gained, and September and November lost without a new one.
 """),
     md(r"""
 ### 4.2 Years and stress episodes (detail: notebooks 06, 09 and 07)
 
-Yearly Gains are mostly 0.10–0.25 through 2021, and about zero in 2022–2023. The table gives each year's Gain over Black–Scholes with its interval (12-month fits) and the point Gains with 36- and 60-month fits. The status column says whether the year was clean.
+Yearly Gains are mostly 0.10–0.25 through 2021, and about zero in 2022–2023. The table gives each year's Gain over Black–Scholes with its interval (12-month fits) and the point Gains with 36- and 60-month fits. The status column says whether the year's hedging outcomes had been used before the walk-forward. In the printed summaries, "significant" denotes a pointwise 95% interval excluding zero; these exploratory counts have no adjustment for multiple comparisons.
 """),
     code(r"""
 x = G[(G.rule == "R2") & (G.base == "R1")]
@@ -329,13 +332,13 @@ print(f"12-month fits: significantly positive in {(x12.lo > 0).sum()} of {len(x1
 print("median yearly Gain, 2015-2023:", {f"{W}-month": median_1523("R2", "R1", W).round(3).rename(CP).to_dict() for W in (12, 36, 60)})
 t"""),
     md(r"""
-**Reading.** With 12-month fits, the Gain is significantly positive in 7 of 26 call-or-put years and significantly negative in none. It is positive in every year through 2021.
+**Reading.** With 12-month fits, estimated Gains were positive for both types in every year through 2021. Seven of the 26 pointwise 95% intervals lie wholly above zero and none wholly below; the four smallest positive lower bounds range from about 0.019 to 0.035, and §6 discusses the intervals' coverage. Through 2021, the correction beat Black–Scholes in 89 of 132 months for calls and 83 for puts.
 
-The clean years agree. 2011–2013 gain 0.03–0.24, and in 2021, a year nobody had looked at, both types gain significantly (0.15 and 0.16).
+The previously unused years agree. 2011–2013 gain 0.03–0.24, and in 2021 both types' intervals lie above zero (0.15 and 0.16). Among the six previously unused years, three of twelve intervals lie wholly above zero.
 
 The advantage disappears in 2022–2023. With 12-month fits the Gain is about zero, with tight intervals in 2023. Longer windows, which remember more of the earlier, stronger relation, lose in 2022 (−0.16 to −0.23). They gain more in the typical year (median 0.16 with 36- or 60-month fits, against 0.12 / 0.10), but pay more when the relation changes.
 
-The stress episodes below are defined from the S&P 500 close alone: RV is 20-day realized volatility above 25%; DD is a peak-to-trough drawdown of at least 10%. They are scored with the walk-forward's 12-month fits.
+The table covers the pre-specified 2020 stress window and 16 episodes defined from the S&P 500 close alone. RV denotes 20-day realized volatility above 25% and DD a peak-to-trough drawdown of at least 10%. All use the walk-forward's 12-month fits.
 """),
     code(r"""
 S = pd.read_csv(R / "walkforward/stress_gains.csv")
@@ -344,13 +347,13 @@ s["episode"] = s.start + " to " + s.end + " (" + s.definition + ")"
 s["g"] = s.apply(fmt, axis=1)
 s.pivot_table(index=["episode", "sessions"], columns="cp", values="g", aggfunc="first").rename(columns=CP)"""),
     md(r"""
-**Reading.** Sell-offs gain, significantly in 2011, 2015–2016 and February 2018. Every drawdown gains for both types in its point estimate.
+**Reading.** Pointwise intervals favour the correction for calls in the 2011 drawdown and for both types in the 2015–2016 and February 2018 drawdowns. Every drawdown gains for both types in its point estimate.
 
-Rebounds and post-crash periods lose. September–December 2022 loses significantly: −0.52 for calls and −0.56 for puts. Late 2018 (the rebound from the December 2018 low) and March 2022 lose too, without significance. A three-session episode at the end of September 2020 is also significantly negative for puts, but three sessions are too few for its interval to mean much.
+Rebounds and post-crash periods lose. In the September–December 2022 volatility episode both intervals lie below zero: −0.52 for calls and −0.56 for puts. Late 2018 (the rebound from the December 2018 low) and March 2022 lose too, with intervals including zero. A three-session episode at the end of September 2020 also has a put interval below zero, but three sessions are too few for its interval to mean much.
 
-Significance here is pointwise, over 17 episodes and two types, with no adjustment for multiplicity. Episode bootstraps shorten the block for short episodes. The stable-relation assumption therefore fails in one direction of stress more than the other (§5, notebook 09).
+The intervals here are pointwise, over 17 episodes and two types, with no adjustment for multiplicity. Episode bootstraps shorten the block for short episodes. The stable-relation assumption therefore fails in one direction of stress more than the other (§5, notebook 09).
 
-SPY replicates the picture. SPY options are American and settle into shares, and SPY pays quarterly dividends, so the replication reruns every applicable SPX procedure with Lecture 12's American tree (notebook 07). Its 2020 is also Inconclusive, as are all 10 of its robustness variants (SPX's set without A). That verdict is post hoc, because SPY's 2020 Gains were seen before the replication was specified. Puts typically gain 16–28% a year through 2021:
+SPY gives a cross-instrument check on the same market shocks. SPY options are American and settle into shares, and SPY pays quarterly dividends, so the replication reruns every applicable SPX procedure with Lecture 12's American tree (notebook 07). Its 2020 is also Inconclusive, as are all 10 of its robustness variants (SPX's set without A). That verdict is post hoc, because SPY's 2020 Gains were seen before the replication was specified. Its put Gains lie between 17% and 28% in nine of the eleven years through 2021:
 """),
     code(r"""
 sv = pd.read_csv(R / "spy/2020/verdict.csv")
@@ -373,7 +376,7 @@ for base, name in (("R3", "the fixed 0.9/1.1 scaling"), ("R4", "the fitted scali
 print("median yearly Gain over Black-Scholes, 2015-2023 (calls / puts):",
       {r: median_1523(r, "R1").round(3).tolist() for r in ("R2", "R3", "R4", "P0")})"""),
     md(r"""
-**Reading.** The minimum-variance delta beats the fixed scaling significantly in 14 of 26 call-or-put years, and loses in two, both in 2018. The fitted scaling is significantly worse in 12 of 26, and never significantly better. Yet the fixed scaling's median Gain over Black–Scholes (0.125 / 0.099) matches the minimum-variance delta's. It is better in some years (2018) and much worse in others (−0.14 to −0.18 in 2022, −0.06 to −0.14 in 2023).
+**Reading.** With 12-month fits, 14 of 26 pointwise intervals favour the minimum-variance delta over the fixed scaling and two favour the fixed scaling, both in 2018. Against the fitted scaling, twelve favour the minimum-variance delta and none favour the fitted scaling. Yet the fixed scaling's median Gain over Black–Scholes (0.125 / 0.099) matches the minimum-variance delta's; over 2015–2023 its mean yearly Gains are 0.077 and 0.050, against 0.117 and 0.094 for the minimum-variance delta. It is better in some years (2018) and much worse in others (−0.14 to −0.18 in 2022, −0.06 to −0.14 in 2023).
 
 The next table compares the challengers. Each row summarizes a rule's yearly Gain over the minimum-variance delta (12-month fits, SPX). The last column is the largest gap, in any year, between the rule's Gain over Black–Scholes and the minimum-variance delta's.
 """),
@@ -396,7 +399,7 @@ pd.DataFrame(rows).round(3)"""),
 
 The significance counts need care for these close rules. P2 spans exactly the same functions as the minimum-variance delta (its gap is about 10⁻¹⁵), yet it shows "significant" differences in 6 of 26 call-or-put years. At gaps this small, the bootstrap's marks are rounding noise.
 
-The relaxed Hull–White rule equals the minimum-variance delta to within 0.006 a year. Ruf and Wang's delta–vega–vanna regression is slightly worse: median Gains of −0.011 / −0.004 relative to the minimum-variance delta, and −0.18 for 2020 puts.
+The relaxed Hull–White rule equals the minimum-variance delta to within 0.006 a year. Ruf and Wang's delta–vega–vanna regression is slightly worse: median Gains of −0.011 / −0.004 relative to the minimum-variance delta, and −0.175 for 2020 puts.
 
 The LightGBM corrections that use market features fail in the crash, as shown below, and otherwise track the minimum-variance delta.
 """),
@@ -408,7 +411,7 @@ for cp in "CP":
     print(f"2020 {CP[cp]}: squared error relative to Black-Scholes: R8 {r8:.2f}, R10 {1 - r9[('R10', cp)]:.2f}, "
           f"R9 {1 - r9[('R9', cp)]:.2f}, R11 {1 - r9[('R11', cp)]:.2f}")"""),
     md(r"""
-**Reading.** In 2020 the market-feature corrections' squared error for puts was 9–11 times Black–Scholes', after the crash took their features outside the training range. The trees used in March were fitted on March 2019 to February 2020, whose 20-day realized volatility never exceeded 25% and whose worst 5-day index return was −12%. March 2020 brought 98% and −20%.
+**Reading.** With hyperparameters tuned on 2019, the market-feature corrections' squared error for 2020 puts was 9.0 and 10.7 times Black–Scholes'; with the walk-forward's tuning schedule, 2.6 and 2.7 times. The crash took their features outside the training range. The trees used in March were fitted on March 2019 to February 2020, whose 20-day realized volatility never exceeded 25% and whose worst 5-day index return was −12%. March 2020 brought 98% and −20%.
 
 Trees extrapolate a constant from the edge of their training data. Calls were unaffected, and the delta-only learners, with no such features, stayed with the minimum-variance delta. The 2×2 design (from scratch or boosted, on delta or on features) therefore points to the features, not the boosting, as what broke.
 """),
@@ -444,7 +447,7 @@ print(f"{len(lm)} monthly fits; largest |G(c) - G*[1 - (1 - c/c*)^2]|: {(G_c - G
 print(f"fits (month x type) whose fitted level overshot the best by more than 2x: {(ratio > 2).sum()}, of which lost to Black-Scholes: {((ratio > 2) & (G_c < 0)).sum()}")
 print(f"months that lost to Black-Scholes: {(G_c < 0).sum()}, of which the fitted level was more than 2x the best or of the wrong sign: {((G_c < 0) & ((ratio > 2) | (ratio < 0))).sum()}")"""),
     md(r"""
-**Reading.** Every month in which the fitted level overshot the month's best level by more than a factor of two lost to Black–Scholes, and every losing month either overshot that much or had the wrong sign. In market terms, the rule loses whenever the spot–volatility relation weakens by more than half between the fitting window and the hedging month.
+**Reading.** By the identity above, for a nonzero best level c*, a constant correction loses to Black–Scholes exactly when c/c* is negative or exceeds two; the check above confirms it on every monthly fit. The fitted level and the separately measured volatility slope (§5) are different quantities.
 
 The individual coefficients are poorly identified, but the level is well identified, and it varies over time:
 """),
@@ -479,9 +482,9 @@ display(t.round(3))
 print("The fixed scaling (R3) over the minimum-variance delta, median yearly Gain:")
 B[(B.base == "R2") & (B.rule == "R3")].pivot_table(index="book", columns="measure", values="median_yearly_gain").round(3)"""),
     md(r"""
-**Reading.** For SPX calls, the median yearly Gain over 2011–2023 is 0.22 on the book against 0.15 per option, about 1.4 times (puts: 0.17 against 0.12). Losses grow too: in 2022 the put book lost 0.14 against 0.06 per option (its interval, [−0.49, +0.13], includes zero). The control gains little (0.04). For the three long-option books, the common share is a median of about 0.7 across years, ranging from 0.32 to 0.82 by book and year.
+**Reading.** For SPX calls, the median yearly Gain over 2011–2023 is 0.22 on the book against 0.15 per option (puts: 0.17 against 0.12). Losses grow too: in 2022 the put book lost 0.14 against 0.06 per option (its interval, [−0.49, +0.13], includes zero). The risk reversal gains 0.04 against 0.16 per option. For the three long-option books, the common share is a median of about 0.7 across years, ranging from 0.32 to 0.82 by book and year.
 
-Only a book's total correction matters. Every option's error on a day is divided by the same index level, so a book's error depends only on the average of its hedge ratios. On books the fixed scaling therefore roughly ties the minimum-variance delta (+0.011 / +0.003), though it trails per option (−0.037 / −0.056).
+Every option's error on a day is divided by the same index level. For a fixed book on that day, the difference in error between two hedge rules depends only on the difference in their signed average hedge ratios. The fixed scaling and the minimum-variance delta have similar median performance on these books (+0.011 / +0.003 for the call and put books), though the fixed scaling trails per option (−0.037 / −0.056).
 
 **Held positions.** These tests accumulate the error over 5 or 10 days, rehedging daily with each day's ratio (notebook 10). After the start, the contract is followed whatever its delta, maturity or volume, because dropping it when it leaves the band would select on the outcome. The table gives Gains over Black–Scholes, on the path and one day at a time on the same pairs:
 """),
@@ -490,7 +493,7 @@ PG = pd.read_csv(R / "extensions/spx/paths_gains.csv")
 z = PG[(PG.subset == "all") & (PG.base == "R1") & PG.rule.isin(["R2", "P0", "R3", "R4"]) & PG.period.isin(["2011-2019", "2020", "2021-2023"])]
 z.pivot_table(index=["period", "rule"], columns=["H", "measure", "cp"], values="gain").round(3)"""),
     md(r"""
-**Reading.** In 2011–2019 the Gain rises from 12–13% one day at a time to 19–20% over 5 days on the same pairs. On the 10-day paths, it rises from 12–15% one day at a time to 24–34% (2020 path Gains: 26–28% over 5 days and 31–39% over 10 days). Two reasons are likely: noise in the mid quotes cancels along a path, entering only at its two ends, and the spot–volatility move accumulates over a multi-day sell-off. Losses also grow, in 2021–2023 (puts −0.11 over 5 days). The fixed scaling gains less than the minimum-variance delta on paths.
+**Reading.** In 2011–2019 the Gain rises from 12–13% one day at a time to 19–20% over 5 days on the same pairs. On the 10-day paths, it rises from 12–15% one day at a time to 24–34% (2020 path Gains: 26–28% over 5 days and 31–39% over 10 days). Two reasons are likely: noise in the mid quotes cancels along a path, entering only at its two ends, and the spot–volatility move accumulates over a multi-day sell-off. Over individual years the path Gain exceeds its matched one-session Gain in eight of thirteen years for each type at five days, and seven for calls and eight for puts at ten days; no interval was computed for these differences. Losses can grow over longer paths too (2021–2023 puts: −0.11 over 5 days). The fixed scaling gains less than the minimum-variance delta on paths.
 
 **Data starvation.** These tests keep fewer options per training day, or shorten the training window (notebook 10). The table gives the median yearly Gain of the minimum-variance delta, 2011–2023, over Black–Scholes and over the full-data fit (`R2full`) on the same pairs. `frac` keeps a random fraction of each training session's options and `k` a fixed number per session and type (medians over five seeds). `W1`–`W6` are windows of 1–6 months.
 """),
@@ -502,9 +505,9 @@ SB = pd.read_csv(R / "extensions/spx/starve_by_year.csv")
 print("2022, Gain over Black-Scholes by training window:")
 SB[(SB.rule == "R2") & (SB.base == "R1") & (SB.year == 2022)].pivot_table(index="config", columns="cp", values="gain").loc[["W12", "W6", "W3", "W2", "W1"]].rename(columns=CP).round(3)"""),
     md(r"""
-**Reading.** With three options of each type a day, the median yearly Gain relative to the full-data fit is about −0.01. Retaining sessions appears more important than retaining many options per session, consistent with all options on a day sharing its index move. Windows below three months have median yearly Gains of −0.02 to −0.07 relative to the full 12-month fit.
+**Reading.** With three options per type per training session, the median yearly Gain relative to the full-data fit is −0.010 for calls and −0.007 for puts. Retaining sessions appears more important than retaining many options per session, consistent with all options on a day sharing its index move. Windows of one and two months have median yearly Gains of −0.03 to −0.07 relative to the full 12-month fit.
 
-Yet a three-month window would have adapted to 2022: puts go from −0.058 to +0.047. That is hindsight on one year. The same window does worse in 2021 (puts 0.104 against 0.161) and 2023 (−0.060 against −0.014). No window is best every year: a long one estimates the level precisely but goes stale; a short one tracks it but is noisy.
+A three-month window improved the 2022 put Gain from −0.058 to +0.047, but trailed the 12-month fit in nine of thirteen call years and eight of thirteen put years. That 2022 result is hindsight on one year. The same window does worse in 2021 (puts 0.104 against 0.161) and 2023 (−0.060 against −0.014). No window is best every year: a long one estimates the level precisely but goes stale; a short one tracks it but is noisy.
 
 **Stocks and ETFs.** Notebook 11 applies the SPY protocol to AAPL, NVDA and TSLA (single stocks), QQQ (a Nasdaq-100 ETF) and SLV (a silver ETF). The table gives median yearly Gains over Black–Scholes of the minimum-variance delta (R2) and the fixed scaling (R3). The 12-, 36- and 60-month medians cover 2017–2023, 2019–2023 and 2021–2023.
 """),
@@ -512,7 +515,7 @@ Yet a three-month window would have adapted to 2022: puts go from −0.058 to +0
 m = pd.concat([pd.read_csv(R / f"stocks/{u}/walkforward_median_yearly_gain.csv").assign(underlying=u.upper()) for u in ("aapl", "nvda", "tsla", "qqq", "slv")])
 m[(m.base == "R1") & m.rule.isin(["R2", "R3"])].pivot_table(index="underlying", columns=["rule", "window", "cp"], values="median_yearly_gain").round(3)"""),
     md(r"""
-**Reading.** AAPL gains a little; NVDA, TSLA and SLV gain nothing or lose; and QQQ behaves like SPX on 12- and 36-month fits. Its 60-month median, −0.09 for calls, rests on 2021–2023 alone, the years SPX's Gain faded too. The fixed 0.9/1.1 scaling, read off S&P 500 options, loses 0.05–0.37 for calls on the three stocks with 12-month fits. Hull and White also found much smaller Gains for single stocks (Dow stocks, 2004–2015: 10.3% for calls and 2.5% for puts).
+**Reading.** AAPL gains a little; NVDA, TSLA and SLV gain little or lose. QQQ has positive median Gains on 12- and 36-month fits; unlike SPX, its 12-month estimates remain positive in 2022 and both intervals lie below zero in 2023. Its 60-month median, −0.09 for calls, rests on 2021–2023 alone, the years SPX's Gain faded too. The fixed 0.9/1.1 scaling, read off S&P 500 options, loses 0.05–0.37 for calls on the three stocks with 12-month fits. Hull and White also found much smaller Gains for single stocks (Dow stocks, 2004–2015: 10.3% for calls and 2.5% for puts). The stock analysis does not isolate earnings announcements.
 
 The short-dated options test (notebook 08) covers options under 14 days, with the main study's coefficients.
 """),
@@ -531,9 +534,9 @@ The published-benchmark comparison (notebook 09) uses Hull and White's test mont
 P = pd.read_csv(R / "walkforward/published_comparison.csv")
 P[(P.rule == "R2") & (P.period == "HW overlap") & (P["sample"] == "analysis (E7)")].pivot_table(index="window", columns="cp", values=["pooled", "mean_of_monthly", "months"]).rename(columns=CP, level=1).round(3)"""),
     md(r"""
-**Reading.** Our pooled 2013–2015 Gains with 36-month fits are 0.22 / 0.25, while Hull and White report mean monthly Gains of 0.26 / 0.23 over 2007–2015. On their aggregation ours are lower still (0.10 / 0.09), so pooling is not what makes ours lower than theirs. The periods differ. Our data begin in 2010, so their 2007–2009 is not in our data; and with 36-month fits our first test month is 2013-01, so their 2007–2012 test months have no counterpart in this comparison.
+**Reading.** With 36-month fits over 2013–2015, our mean monthly Gains, Hull and White's aggregation, are 0.10 for calls and 0.09 for puts, against their 0.26 and 0.23 over January 2007–August 2015; our pooled Gains are 0.22 and 0.25. The samples and periods differ. Our data begin in 2010, so their 2007–2009 is not in our data; with 36-month fits our first test month is 2013-01, so their 2007–2012 test months have no counterpart in this comparison; and our overlap period runs to December 2015, theirs to August 2015. The gap in mean monthly Gains remains unexplained.
 
-Our lower headline reflects three things:
+Our pooled estimates vary with three things:
 
 - The period: 2017, 2018 and 2022–2023 are weak years.
 - The 12-month window: pooled over mid-2012 to mid-2019 it gives about half the 36-month Gain (0.08 against 0.14–0.17), though over the 2015–2023 medians the ratio is 0.6–0.8.
@@ -542,7 +545,7 @@ Our lower headline reflects three things:
     md(r"""
 ## 5. Financial interpretation
 
-The correction hedges the expected volatility response. About 70% of an option's squared error is shared by all options on the day and survives averaging across a book (the common share in §4.5), which explains the larger book Gain. The size of the response matters more than its shape across strikes (§4.4).
+The correction hedges the expected volatility response. In the three all-long SPX books, the median share of daily Black–Scholes mean squared error that survives averaging is about 70% (the common share in §4.5); the risk reversal retains much less, so the book's composition matters. The size of the response matters more than its shape across strikes (§4.4).
 
 The table puts the measured response beside the yearly Gain. For near-the-money options (|δ| 0.4–0.6) 20–60 days from expiry, it gives the slope of the daily change in implied volatility on the index return, in volatility points per 1% index fall.
 """),
@@ -581,42 +584,51 @@ q = ME[(ME.subset == "all") & (ME.rule == "R2") & (ME.period == "2011-2019")].se
 print("Mean held-position error, minimum-variance delta minus Black-Scholes, 2011-2019, in basis points of the start-day index level:")
 (q * 1e4).round(2)"""),
     md(r"""
-**Reading.** For the long-option position that $e$ represents, the correction leaves the position slightly longer the index, because it under-hedges calls and over-hedges puts (the fitted level is negative). Its five-day mean error exceeds Black–Scholes' by about 0.9 basis points of the index level in 2011–2019. That is consistent with earning some of the index's upward drift, and the difference is not significant (the intervals include zero).
+**Reading.** For the long-option position that $e$ represents, the correction leaves the position slightly longer the index, because it under-hedges calls and over-hedges puts (the fitted level is negative). Its five-day mean error exceeds Black–Scholes' by about 0.9 basis points of the index level in 2011–2019. That is consistent with earning some of the index's upward drift, and the interval for the difference includes zero.
 
-If the mean P&L is unchanged, and the reduction in squared error approximates the reduction in variance, a Gain $g$ multiplies the hedged position's Sharpe ratio (mean P&L over its standard deviation) by about $1/\sqrt{1-g}$:
+The next cell illustrates the algebraic multiplier obtained by assuming unchanged mean P&L and treating squared-error reduction as variance reduction. Neither assumption is established here. The printed values do not estimate a trading strategy's Sharpe ratio.
 """),
     code(r"""
 for g in (0.10, 0.15, 0.25):
     print(f"Gain {g:.2f}: Sharpe ratio multiplied by about {1 / np.sqrt(1 - g):.2f}")"""),
     md(r"""
-Here the slope is the number of volatility points by which implied volatility rises per 1% fall in the index.
+**Where the results are stronger and weaker.**
 
-- **Works:** index options (SPX, SPY, QQQ); sell-offs; years in which the slope stays close to the preceding year's; books and held positions.
-- **Fails:** after a crash enters the training window (April 2020); in rebounds and post-crash periods (late 2018, losses not significant; late 2022, significant); when the slope weakens (2022–2023); on single stocks and silver; near expiry.
+- **More favourable results** on broad-index options, in the observed drawdowns and in years with a relatively stable volatility response.
+- **Weaker results or losses** after the crash entered the training window in April 2020, in rebounds and post-crash periods (late 2018, with intervals including zero, and late 2022, with both intervals below zero), during the weaker volatility response of 2022–2023, on NVDA, TSLA and silver, and near expiry.
+- **Mixed results** on books and held positions, where gains and losses can both grow.
 
 ## 6. Assumptions, limitations and failure modes
 
 | Assumption | Check | Result | Notebook |
 |---|---|---|---|
-| Volatility response is quadratic in delta | Degrees 0–8, a validated degree, LightGBM on delta | Small economic differences; some pointwise significant improvements | 03, 08 |
+| Volatility response is quadratic in delta | Degrees 0–8, a validated degree, LightGBM on delta | Small economic differences, with some pointwise intervals excluding zero | 03, 08 |
 | Response scales as $1/\sqrt{T}$ | $T^{-\alpha}$, $\alpha\in\{0,0.25,0.75,1\}$, by year | Not beaten consistently | 03, 09 |
 | Coefficients remain stable between windows | Coefficient paths; fits 12 months apart | Fails: the level drifts, badly in 2022 | 04, 09 |
-| No intercept or theta term is needed | Theta-adjusted 2020 variant; held-position mean error | 2020 Gains change by at most 0.011 with theta adjustment; five-day mean-error difference from Black–Scholes about +0.9 bp in 2011–2019, not significant | 05, 10 |
+| No intercept or theta term is needed | Theta-adjusted 2020 variant; held-position mean error | 2020 Gains change by at most 0.011 with theta adjustment; five-day mean-error difference from Black–Scholes about +0.9 bp in 2011–2019, interval includes zero | 05, 10 |
 | One day is the relevant horizon | 5- and 10-day held positions | Gain grows in 2011–2019 and 2020; losses can grow too | 10 |
 | Mid quotes are synchronous with the index | Two index-level sensitivities; bid and ask marks | Verdict unchanged | 02, 04, 05 |
 | Frictionless index hedging | Turnover only | Not tested with costs; in 2020 the minimum-variance delta's daily change in hedge ratio was 3% smaller than Black–Scholes' | 05 |
 
 The rehearsal's pre-specified diagnostic (`analysis_plan.md` §10, check 1) contradicted the quadratic in 2019 for both calls and puts: a cubic beat it, with a 95% lower bound above zero (notebook 03). The improvement was economically small, about 0.2% of the squared error. In the 2018 rehearsal an improvement was not statistically established. The later 12-month walk-forward also has some positive pointwise 95% lower bounds for higher degrees relative to the quadratic. Those comparisons are exploratory and unadjusted for multiplicity. Economically, the Gain is essentially unchanged across degrees 0–8 with 12-month fits.
 
-There is one confirmatory year, and it contains a crash. The other analyses are exploratory, and clean years are few. The study uses one data vendor, whose quote timing is undocumented, and excludes transaction and financing costs. The intervals omit the training window's estimation error, and a crash strains the bootstrap's assumptions.
+There is one confirmatory year, and it contains a crash. The other analyses are exploratory. The study uses one data vendor, whose quote timing is uncertain, and excludes transaction and financing costs. The bootstrap holds the fitted hedges fixed, omitting their estimation error, and assumes sufficient stability across resampled sessions, which a crash strains. An unreviewed simulation, later withdrawn (§15 of the analysis plan), suggested under-coverage in its simulated settings; the intervals' actual coverage is unknown.
 
 SPY's held-position test follows a contract only through days on which it traded with at least 14 days to expiry, because SPY's Greeks were computed only for day-one candidates. The five stocks and ETFs use the vendor's underlying levels.
 
 The observed failure modes are:
 
-- a crash entering the training window, followed by over-correction: April 2020, and the stocks' 2020 (notebooks 04 and 11);
+- over-correction after a large market move entered the training window, as in early 2019 and April 2020 on SPX (notebooks 03 and 04); the stocks' annual results lack the monthly detail to establish the same mechanism (notebook 11);
 - the LightGBM corrections with market features extrapolating outside their training range in March 2020 (notebooks 05 and 08);
-- a fixed scaling of delta applied outside the market and period it was read from. Ruf and Wang's 0.9/1.1 comes from S&P 500 options from 2010 to mid-2019. It fails on SPY calls and single stocks, and on SPX itself in 2022–2023, as the volatility response weakened (notebooks 06, 07 and 11).
+- a fixed scaling of delta applied outside the market and period it was read from. Ruf and Wang's 0.9/1.1 comes from S&P 500 options from 2010 to mid-2019. It fails on SPY calls and single stocks, and on SPX itself in 2022–2023, during a period of weaker measured volatility response (notebooks 06, 07 and 11).
+
+## 7. Validation conclusion
+
+The evidence supports retaining the minimum-variance delta as a challenger for daily SPX hedging. It is insufficient to recommend adoption. The 2020 test did not establish an improvement, and the later comparisons give little reason to prefer three fitted coefficients over a single fitted level. The main evidence concerns SPX options with at least 14 days to expiry and absolute delta 0.05–0.95, with monthly refits on the preceding 12 months. The results give little support for extending this recommendation to single stocks or options near expiry. A deployment decision would require testing a tradable hedge, with costs, on the intended book.
+
+Monitor the fitted correction, the observed response of implied volatility to index returns, recent hedging error relative to Black–Scholes, and the concentration of losses in individual sessions. Review the hedge when these diverge. The study did not validate a switching rule.
+
+A new test would publish its plan with an independent timestamp before any outcome is examined, assess power and interval coverage in advance, pair the pooled loss with a pre-specified measure less sensitive to extreme sessions, and use fresh data (2024 onward) with synchronized quotes.
 
 **References.** Hull, J. and White, A. (2017), Optimal delta hedging for options, *Journal of Banking & Finance* 82, 180–190. Ruf, J. and Wang, W. (2022), Hedging with linear regressions and neural networks, *Journal of Business & Economic Statistics* 40(4), 1442–1454.
 
@@ -711,7 +723,7 @@ NOTEBOOKS["02"] = ("02_forwards_iv_greeks", [
     md(r"""
 # 02 · Forwards, implied volatilities, Greeks, and verification
 
-**In the story** (notebook 00, §§2–3 and §6): every hedge ratio in the study is built from the quantities made here: each expiry's forward and discount factor, each option's implied volatility, and its Black–Scholes delta, vega and vanna. This notebook also sets up sensitivity A, which checks the synchronous-quotes assumption after finding that the option quotes are synchronous with neither index series. It also runs the test suite.
+**In the story** (notebook 00, §§2–3 and §6): every hedge ratio in the study is built from the quantities made here: each expiry's forward and discount factor, each option's implied volatility, and its Black–Scholes delta, vega and vanna. This notebook also sets up sensitivity A, which checks the synchronous-quotes assumption after the audit found discrepancies consistent with asynchronous quotes. It also runs the test suite.
 
 Lecture 9 prices with a continuous dividend yield q. The S&P 500's dividends come from 500 companies on scattered dates, so no single q is observable. Instead, every expiry is priced on its own *forward* F and discount factor D, both read from put–call parity at the mids (Lectures 6 and 9):
 
@@ -750,7 +762,7 @@ If the mids satisfy parity at the fitted D and F, a single σ prices both the ca
     md(r"""
 ## Sensitivity A's index level
 
-The audit found the option quotes are synchronous with neither the official close nor the vendor's snapshot. Sensitivity A therefore uses the level implied by the options themselves: the parity forward of the nearest P.M. expiry with a successful fit 0.5–5 days out, falling back to the nearest successful fit up to 10 days out.
+The audit found discrepancies consistent with asynchronous quotes. Sensitivity A therefore uses the level implied by the options themselves: the parity forward of the nearest P.M. expiry with a successful fit 0.5–5 days out, falling back to the nearest successful fit up to 10 days out. This is a forward without a carry adjustment, so rates and dividends can explain part of its gap from spot.
 """),
     code("""
 s["gap_bp"] = 1e4 * np.log(s.S_A / s.S_close)
@@ -806,7 +818,7 @@ show[["year", "cp", "rule", "base", "gain", "lo", "hi", "pairs"]].round(4)"""),
 
 In 2019 H2, Hull and White's correction (R2) removes a further 28% for calls and 34% for puts of what is left. It beats the fitted scaling rule (R4) by about 11% for both types. In 2018 H2, which contains the Q4 2018 sell-off, the call Gain is about zero and its 95% interval is about 0.48 wide; the put interval is about 0.29 wide.
 
-That is the preview for 2020: a crash year will give wide intervals, and a correction fitted in calm months may not carry over.
+The rehearsal scores July–December with six-month fits. The full-year 2019 dry run below uses 12-month fits and includes large losses in January and February. Its Gains of 0.114 and 0.099 therefore answer a different question.
 """),
     md(r"""
 ## Specification check 1: the polynomial degree
@@ -821,7 +833,7 @@ s[s.check.str.startswith("degree")].round(5)"""),
     code("""
 g[g.base == "deg:2"][["year", "cp", "rule", "gain", "lo", "hi"]].round(4)"""),
     md(r"""
-**Reading.** In 2019 the cubic beats the quadratic for both types, with a 95% lower bound above zero. Under the pre-specified diagnostic, this contradicts the quadratic. The improvement is statistically detectable with hundreds of thousands of pairs. Its economic size is negligible: about 0.2% of the squared error. In 2018 an improvement was not statistically established: the point Gains are positive, but the lower bounds are below zero.
+**Reading.** In 2019 the cubic beats the quadratic for both types, with a 95% lower bound above zero. Under the pre-specified diagnostic, this contradicts the quadratic. The session-block interval excludes zero in the 2019 rehearsal. Its economic size is negligible: about 0.2% of the squared error. In 2018 an improvement was not statistically established: the point Gains are positive, but the lower bounds are below zero.
 
 Under the plan's rule, the cubic is carried to 2020 as a labelled exploratory rule; Hull and White's quadratic stays the rule under test.
 
@@ -877,7 +889,7 @@ NOTEBOOKS["04"] = ("04_results_2020", [
     md(r"""
 # 04 · The 2020 test year
 
-**In the story** (notebook 00, §4.1 and §6): the pre-registered SPX 2020 test is inconclusive. The minimum-variance delta removed 18.5% of the squared error for calls and 12.0% for puts, but the March 2020 crash leaves 95% intervals spanning about −0.4 to +0.46. All 11 pre-specified robustness variants agree on the verdict, though wide intervals limit what that agreement establishes. This notebook shows the verdict, why the intervals are so wide, and what went wrong after the crash.
+**In the story** (notebook 00, §4.1 and §6): the pre-specified SPX 2020 test is inconclusive. The minimum-variance delta removed 18.5% of the normalized squared error for calls and 12.0% for puts (22.2% and 19.0% in squared dollars per contract), but the March 2020 crash leaves 95% intervals of about −0.36 to +0.46 for calls and −0.45 to +0.46 for puts, and the plan included no advance power calculation. All 11 pre-specified robustness variants agree on the verdict, though wide intervals limit what that agreement establishes. This notebook shows the verdict, why the intervals are so wide, and what went wrong after the crash.
 
 The confirmatory question (`analysis_plan.md` §1, §8) is whether, in 2020, Hull and White's minimum-variance delta (R2) reduces next-session squared hedging error relative to the Black–Scholes delta (R1). Does it also beat Ruf and Wang's scaling rules: the fixed 0.9·δ for calls and 1.1·δ for puts (R3), and a fitted a·δ (R4)?
 
@@ -912,7 +924,7 @@ All 11 pre-specified robustness variants give the same verdict:
 
 Wide intervals limit what that agreement establishes. The variants' point Gains move more; notebook 05 gives the detail. In three variant comparisons the minimum-variance delta does beat a scaling rule (F for puts against both; the rest of 2020 for calls against R4), never in the primary.
 
-The lower bounds sit 0.54 and 0.57 below the point Gains. Given these interval widths, only a Gain above roughly 0.5 could have cleared zero: about twice the 0.23–0.26 that Hull and White report.
+The lower bounds sit 0.54 and 0.57 below the point Gains. These gaps describe the precision achieved in 2020. The plan specified no advance power calculation.
 
 The intervals are wide because the error is concentrated. In March 2020 the index moved by up to 12% a day, so squared errors on those days are about 100 times those of a calm day.
 """),
@@ -927,7 +939,7 @@ for cp in "CP":
     md(r"""
 **Reading.** Black–Scholes already does most of the work. It removes 92% for calls and 95% for puts of the unhedged squared error. The minimum-variance correction adds about 1.5 percentage points of effectiveness for calls and 0.6 for puts by working on what is left.
 
-SPX options are \$100 per index point. In dollars, the correction cuts the RMS hedging error per contract from about \$825 to \$727 for calls, and from \$894 to \$804 for puts.
+SPX options are \$100 per index point. In dollars, the correction cuts the RMS hedging error per contract from about \$825 to \$727 for calls, and from \$894 to \$804 for puts: a reduction in squared-dollar error of 22.2% and 19.0%. These differ from the normalized Gains because restoring the index level gives more weight to high-index observations.
 
 The stress period (2020-02-24 to 04-30) holds 80% for calls and 86% for puts of the year's Black–Scholes squared error, and ten sessions hold 65–73%. Sessions are dated by day one, so the largest, 2020-03-13 (30% of the calls' error), is the hedge from 13 to 16 March, when the index fell 12%.
 
@@ -1018,7 +1030,7 @@ show(["primary", "A", "B", "F", "W36", "W60", "T"])"""),
     md(r"""
 Neither the index level nor the fitting window moves the verdict.
 
-A and B use the options' own level and the vendor's snapshot. In the pre-registered timing diagnostic (plan §8), moving from the primary to A lowers the call Gain by 0.038 (0.185 → 0.147) and raises the put Gain by 0.099 (0.120 → 0.219). Changes in opposite directions are consistent with the timing mismatch the audit found between the option quotes and the close, though they do not identify it uniquely.
+A and B use the options' own level and the vendor's snapshot. In the pre-specified timing diagnostic (plan §8), moving from the primary to A lowers the call Gain by 0.038 (0.185 → 0.147) and raises the put Gain by 0.099 (0.120 → 0.219). Changes in opposite directions are consistent with a timing mismatch between the option quotes and the close, though they do not establish one.
 
 W36 and W60 use the longer windows. They give the same point Gains (about 0.18 for calls and 0.14 for puts), with somewhat narrower intervals.
 
@@ -1036,6 +1048,9 @@ Hull and White's one-day error has no intercept and no theta term. Subtracting o
 for col in ("delta_b", "tau_b"):
     t = pd.concat([pd.read_csv(R / f"2020/buckets_{col}_{cp}.csv") for cp in "CP"])
     print(t.round(3).to_string(index=False)); print()"""),
+    md(r"""
+**Reading.** The put Gain falls across absolute-delta buckets and turns negative in the highest buckets. The maturity pattern is less uniform.
+"""),
     md("""
 ## Where the error comes from: the attribution
 
@@ -1045,13 +1060,13 @@ Each pair's Black–Scholes hedging error is split into vega (ν·Δσ), gamma (
 a = pd.read_csv(R / "2020/attribution.csv")
 a[a.group.isin(["all", "stress", "rest"])][["group", "cp", "pairs", "ms_vega", "ms_gamma", "ms_theta", "ms_carry", "ms_vanna", "ms_remainder", "xmom_vega", "xmom_gamma", "xmom_carry"]].round(4)"""),
     md(r"""
-**Reading.** The vega term is about 60% of the squared error, and the gamma term 27–34%. The minimum-variance delta works on the vega term: the part of the volatility move that comes with the index move.
+**Reading.** The vega term's mean square is about 60% of the total mean squared error, and gamma's is 27–34%. Cross-products also enter the total, so these ratios are not additive shares. The minimum-variance delta works on the vega term: the part of the volatility move that comes with the index move.
 
 That part is small, a delta correction of about −0.04 (`xmom_vega`). Most of the vega risk is volatility moving on its own, which no delta can hedge. That caps what any delta rule can gain.
 
 The gamma term (the convexity of the option's value in the index, Lecture 6) is also largely beyond a delta, since it is quadratic in the index move; only a small part is reachable by a delta correction (`xmom_gamma` of about −0.015 to −0.017).
 
-The remainder is about 1%, so the second-order expansion holds even in the stress period (24 February to 30 April 2020): a check on the Greeks.
+The remainder's mean square is about 1% of the total, so the second-order expansion holds even in the stress period (24 February to 30 April 2020): a check on the Greeks.
 """),
     md("""
 ## Other declared diagnostics
@@ -1070,6 +1085,9 @@ g[(g.variant == "primary") & g.rule.isin(["R5", "R6"])][["cp", "rule", "base", "
 print(pd.read_csv(R / "2020/mean_error_by_gap.csv").round(6).to_string(index=False))
 for cp in "CP":
     print(cp, pd.read_csv(R / f"2020/ljungbox_{cp}.csv").round(4).to_string(index=False))"""),
+    md(r"""
+**Reading.** R2's estimated Gains over Black–Scholes change little when split by day-two volume. Both alternative block lengths leave the primary intervals spanning zero. R5 stays close to R2, while R6 loses ground on puts. Mean errors vary with the calendar gap, and the Ljung–Box results indicate serial dependence in daily squared-error differences.
+"""),
     code("""
 mon = pd.read_csv(R / "2020/monitoring.csv", parse_dates=["session"])
 fig, ax = plt.subplots()
@@ -1097,7 +1115,7 @@ Its hyperparameters were tuned on 2019, and the trees used in March were fitted 
 
 The boosted correction is also rougher. It has more out-of-order hedge ratios across adjacent strikes (2.8% against 1.8%) and 48% more daily turnover than R2. R2 itself trades 3% less than Black–Scholes (a mean daily change in hedge ratio of 0.0333 against 0.0344), so the correction would not raise proportional trading costs.
 
-That is the failure mode the non-smooth-hedge argument predicts: a flexible learner extrapolates arbitrarily outside its training data. Notebook 08 shows that the features, not the boosting, broke it: a LightGBM correction on delta alone stayed with R2 throughout 2020.
+That is the failure mode the non-smooth-hedge argument predicts: the fitted trees continue to use their terminal-leaf predictions when inputs move beyond the training range. Notebook 08 shows that the features, not the boosting, broke it: a LightGBM correction on delta alone stayed with R2 throughout 2020.
 """),
     md(r"""
 ## SPY (§16.1)
@@ -1129,7 +1147,7 @@ The project asks how stable the minimum-variance delta's advantage is across yea
 
 Coefficients are refitted monthly on trailing 12-, 36- and 60-month windows. The windows are compared on their common test months, 2015-01 to 2023-12; the 12- and 36-month windows also start earlier. Each year gets its own session-block bootstrap.
 
-2014–2020 had already been used for fitting or evaluation, so the clean held-out years are 2011–2013 and 2021–2023 (`results/year_ledger.csv`).
+2014–2020 had already been used for fitting or evaluation. The year ledger (`results/year_ledger.csv`) records 2011–2013 and 2021–2023 as previously unused by this project for hedging outcomes. Only the latter years fall after both published samples.
 """),
     code(SETUP),
     code("""
@@ -1157,11 +1175,11 @@ for base, name in (("R1", "Black–Scholes (R1)"), ("R3", "the fixed 0.9/1.1 sca
 med = w12[w12.base == "R1"].query("2015 <= year <= 2023").groupby(["rule", "cp"]).gain.median().unstack()
 print("median yearly Gain over Black–Scholes, 2015–2023:"); med.round(3)"""),
     md(r"""
-**Reading.** Through 2021 the advantage is consistent. With the 12-month window, the Gain over Black–Scholes is positive every year, mostly 0.10–0.25. It is significantly positive in 7 of 26 call-or-put years and significantly negative in none. In 2021, a clean year, it is significant for both calls and puts, and the minimum-variance delta (R2) also beats the fitted scaling rule.
+**Reading.** Through 2021 the advantage is consistent. With the 12-month window, the Gain over Black–Scholes is positive every year, mostly 0.10–0.25. It is significantly positive in 7 of 26 call-or-put years and significantly negative in none. In 2021, a year the project had not previously used, it is significant for both calls and puts, and the minimum-variance delta (R2) also beats the fitted scaling rule.
 
 In 2022–2023 the advantage disappears. With the 12-month window it is about 0, with tight intervals in 2023. With the longer windows it turns negative in 2022 (−0.16 to −0.23): for puts, R2 is significantly worse than the fitted scaling rule.
 
-R2 beats the fixed 0.9/1.1 scaling significantly in 14 of 26 call-or-put years and loses in two, both in 2018; it beats the fitted scaling in 12 and never loses. Yet the fixed scaling's median Gain over Black–Scholes (0.125 / 0.099) matches R2's (0.124 / 0.100). The fixed scaling wins clearly in 2018 and fails in 2022 (−0.14 to −0.18) and 2023 (−0.06 to −0.14), when the volatility response it was read from had weakened. Notebook 08 compares R2 with the other challengers.
+With 12-month fits, 14 of 26 pointwise intervals favour R2 over the fixed 0.9/1.1 scaling and two favour the fixed scaling, both in 2018; twelve intervals favour R2 over the fitted scaling and none favour the fitted scaling. Yet the fixed scaling's median Gain over Black–Scholes (0.125 / 0.099) matches R2's (0.124 / 0.100). The fixed scaling wins clearly in 2018 and fails in 2022 (−0.14 to −0.18) and 2023 (−0.06 to −0.14), when the volatility response it was read from had weakened. Notebook 08 compares R2 with the other challengers.
 """),
     code("""pd.read_csv(R / "walkforward/spot_vol_slope.csv").round(3)"""),
     md(r"""
@@ -1169,7 +1187,7 @@ The minimum-variance correction works through the co-movement of implied volatil
 
 The slope collapsed. It was 0.20–0.55 vol points per 1% fall in 2011–2021 (0.25–0.55 outside 2017; 0.55 in 2021), and 0.13 in both 2022 and 2023.
 
-The fitted coefficients were therefore too large: they had learned a stronger relation than the market then delivered. Longer windows remember more of it, and suffered more. Notebook 09 gives an exact identity for each monthly fit: the Gain depends on the fitted level of the correction against the level that month rewarded, and a level more than twice too large loses to Black–Scholes.
+The evidence is consistent with an excessive fitted correction: the coefficients had learned a stronger relation than the market then delivered. Longer windows remember more of it, and suffered more. Notebook 09 gives an exact identity for each monthly fit: the Gain depends on the fitted level of the correction against the level that month rewarded, and a level more than twice too large loses to Black–Scholes.
 
 2017 provides an earlier analogue. That earlier low-slope year (0.20) had the smallest put Gain before 2022 (0.05).
 
@@ -1188,6 +1206,9 @@ w[w.rule == "R8"][["year", "cp", "gain", "lo", "hi"]].round(3)"""),
 
 2020 puts are the exception. The crash pushed the features far outside their training range, and even this small correction roughly tripled R2's squared error (relative Gain −1.98). The same failure appears in the 2020 test (notebook 05).
 """),
+    md(r"""
+**Takeaway.** The correction helped most years through 2021. Its later deterioration makes the stability of the fitted response central to validation.
+"""),
 ])
 
 
@@ -1195,7 +1216,7 @@ NOTEBOOKS["07"] = ("07_spy_replication", [
     md(r"""
 # 07 · SPY: a full replication of the SPX protocol (plan §16.3)
 
-**In the story** (notebook 00, §4.2 and §6): SPY replicates the picture. 2020 is inconclusive, and puts typically gain 16–28% a year through 2021; the advantage fades in 2022–2023 as on SPX. SPY also shows a failure mode of §6: Ruf and Wang's fixed 0.9 scaling for calls, read off S&P 500 index options, is worse than Black–Scholes on SPY calls in 8 of 13 years (significantly only in 2012 and 2023).
+**In the story** (notebook 00, §4.2 and §6): SPY gives a cross-instrument check on the same market shocks. Its 2020 verdict is inconclusive and post hoc, and its put Gains lie between 17% and 28% in nine of the eleven years through 2021; the advantage fades in 2022–2023 as on SPX. SPY also shows a failure mode of §6: Ruf and Wang's fixed 0.9 scaling for calls, read off S&P 500 index options, is worse than Black–Scholes on SPY calls in 8 of 13 years (significantly only in 2012 and 2023).
 
 Four things change for SPY:
 
@@ -1211,7 +1232,7 @@ Every SPX procedure that applies is retained:
 - 2020 with every Table 8.1 variant except A (American parity gives no options-implied level), and the verdict table;
 - the 2011–2023 walk-forward.
 
-SPY's 2020 Gains for R0–R5 were first computed on 2026-11-04, so this 2020 verdict is post hoc. The clean evidence is the untouched SPY years: 2011–2014, 2017 and 2021–2023 (`results/spy/year_ledger_spy.csv`).
+SPY's 2020 Gains for R0–R5 were first computed on 2026-11-04, so this 2020 verdict is post hoc. The SPY ledger below labels 2011–2014, 2017 and 2021–2023 as held out. The 2019 dry run's 60-month fit had already used 2014 and 2017 for training (`results/spy/dryrun_2019/coefficients.csv`). That leaves 2011–2013 and 2021–2023 with no prior use of SPY hedging outcomes.
 """),
     code(SETUP),
     code("""pd.read_csv(R / "spy/year_ledger_spy.csv")"""),
@@ -1261,11 +1282,14 @@ med = pd.concat([pd.read_csv(R / f"spy/walkforward/{f}.csv").assign(source=f) fo
 med[med.window == 12].pivot_table(index="rule", columns=["base", "cp"], values="median_yearly_gain").round(3)"""),
     code("""pd.read_csv(R / "spy/walkforward/exdate_by_year.csv").query("pairs == 'ex-date'").round(3)"""),
     md(r"""
-**Reading.** The pattern is the same as SPX, and clearer for puts. Through 2021, R2 and the scaling rules typically remove 16–28% of the Black–Scholes error for puts; 2017 and 2019 are lower. In the clean years 2011–2014 and 2021, R2's put Gain over Black–Scholes is 0.21–0.28, with intervals above 0. The advantage is gone in 2022–2023, and with the long windows puts go strongly negative in 2022.
+**Reading.** The pattern is the same as SPX, and clearer for puts. Through 2021, R2 and the scaling rules typically remove 16–28% of the Black–Scholes error for puts; 2017 and 2019 are lower. In 2011–2014 and 2021, R2's put Gain over Black–Scholes is 0.21–0.28, with intervals above 0. The advantage is gone in 2022–2023, and with the long windows puts go strongly negative in 2022.
 
 For SPY calls, the fixed 0.9 scaling is worse than Black–Scholes in 8 of 13 years (significantly in 2012 and 2023); R2 and the fitted scaling are positive in most years but not all (R2's call Gain over Black–Scholes is −0.078 in 2018 and −0.004 in 2023 with 12-month fits).
 
 With 12-month fits, the relaxed Hull–White rule (R5), the δ-only learners (R9, R11) and polynomials of degree 3–8 (P3–P8) have median yearly Gains over R2 of about +0.001 to +0.006 over 2015–2023. Ex-date pairs hold 0.3–9% of a year's squared error, with no systematic loss.
+"""),
+    md(r"""
+**Takeaway.** SPY provides a cross-instrument check under different exercise and settlement conventions. It shares SPX's market shocks and adds no independent market history.
 """),
 ])
 
@@ -1275,13 +1299,13 @@ NOTEBOOKS["08"] = ("08_more_rules_and_short_dated", [
 
 **In the story** (notebook 00, §4.3, §4.4, §4.5 and §6): this notebook compares simpler and more flexible rules, checks the polynomial degree, documents the LightGBM failure mode, and examines short-dated options. For SPX with 12-month fits, the constant correction, every polynomial degree and the delta-only LightGBM corrections all stay within about 0.015 a year of the minimum-variance delta (R2). The LightGBM corrections that use market features fail in the crash, and options under 14 days gain little.
 
-Three sets of rules were added on 2026-11-05, each specified and committed before its run:
+The original plan included R5–R8 and a degree 0–3 rehearsal. The following extensions were committed on 5 November before their respective runs, with earlier 2020 results already available:
 
 - **R5, R6 and R8** under every protocol (plan §16.4): the relaxed Hull–White rule with a free delta multiplier, Ruf and Wang's delta–vega–vanna regression, and the LightGBM correction on market features. R7, a regression tree, was specified with them but withdrawn from the submission (plan §15, 2026-11-06).
 - **R9–R11** (§16.7). With R8 they form a 2×2 design: a LightGBM correction learned from scratch (R9, R10) or boosted from R2 (R11, R8), on δ alone (R9, R11) or on six features (R10, R8).
 - **P0–P8 and PCV** (§16.8): R2's quadratic replaced by a polynomial of degree 0–8, and a degree chosen by validation inside each training window.
 
-The short-dated options extension (§16.6) covers options under 14 days, with each pair ending before settlement. All of this is exploratory: it was specified after the 2020 test had been seen.
+The short-dated options extension (§16.6) covers options under 14 days, with each pair ending before settlement. These extended comparisons are exploratory. Sections 15–16 of the plan record the earlier results available when their specifications were added.
 """),
     code(SETUP),
     md("## 2020: the learners under the Table 8.1 variants (Gain over R2)"),
@@ -1321,7 +1345,7 @@ The constant P0 is about as good as R2, and better in 2022–2023 for puts on th
 
 PCV picks degree 0 more often than any other (in 38–50% of refits, depending on window and type). It is never significantly worse than R2.
 
-With 12-month fits, Ruf and Wang's delta–vega–vanna regression (R6) is slightly worse than R2: median yearly Gains relative to R2 of −0.011 / −0.004 over 2015–2023, never significantly better in 2011–2023, and −0.18 for puts in 2020.
+With 12-month fits, Ruf and Wang's delta–vega–vanna regression (R6) is slightly worse than R2: median yearly Gains relative to R2 of −0.011 / −0.004 over 2015–2023, never significantly better in 2011–2023, and −0.175 for puts in 2020.
 
 The more flexible learner does worse: R10, which learns from scratch on the market features.
 """),
@@ -1362,6 +1386,9 @@ b.groupby(["cp", "days"])[["G_R2m_R1", "G_R2s_R1", "pairs"]].median().round(3)""
 
 Why the Gain fades near expiry is not tested here. The correction itself does not vanish: ν/(S√τ) = (D·F/S)·φ(d₁), where D is the discount factor, F the forward price and φ the standard normal density. The factor D·F/S is the implied dividend discount factor, close to 1. It is about 0.4 at the money at any maturity. More likely, the parts of the error no delta can hedge, gamma's above all, grow as expiry nears, and the coefficients were fitted on longer-dated options.
 """),
+    md(r"""
+**Takeaway.** The tested flexible rules offered little improvement over a fitted level. The market-feature learners exposed a substantial sensitivity to inputs outside their training range.
+"""),
 ])
 
 NOTEBOOKS["09"] = ("09_stress_stability_and_interpretation", [
@@ -1370,7 +1397,7 @@ NOTEBOOKS["09"] = ("09_stress_stability_and_interpretation", [
 
 **In the story** (notebook 00, §§4.2, 4.4, 4.5, 5 and 6): this notebook supports the following parts.
 
-- §4.2: sell-offs gain significantly in 2011, 2015–2016 and February 2018, and September–December 2022 loses significantly (−0.52 for calls, −0.56 for puts).
+- §4.2: drawdowns gain significantly for calls in 2011 and for both types in 2015–2016 and February 2018, and September–December 2022 loses significantly (−0.52 for calls, −0.56 for puts).
 - §4.4: the level of the correction supplies the Gain, the shape across strikes adds only −0.014 to +0.015 a year, and the level drifts.
 - §4.5: our Gains beside Hull and White's published ones.
 - §5: why the Gain fell in 2022–2023, and what it would take for the rule to lose.
@@ -1462,7 +1489,7 @@ A mis-estimated level costs quadratically. Write y for a pair's Black–Scholes 
 
 G(c) = G* · [1 − ((c − c*)/c*)²], where G* = (Σxy)²/(Σx²·Σy²) is the ceiling.
 
-So a level twice too large gains nothing, and more than that loses to Black–Scholes. In market terms, the rule loses once the spot–volatility relation weakens by more than half between the fitting window and the hedging month. The identity holds for each monthly fit and its own test month, where c is a single number; the yearly columns above combine twelve monthly fits (medians for the levels, summed squared errors for the Gains) and do not satisfy it. The next cell checks it month by month.
+So, for a nonzero best level c*, a constant correction loses to Black–Scholes exactly when c/c* is negative or exceeds two. The fitted level and the separately measured volatility slope are different quantities. The identity holds for each monthly fit and its own test month, where c is a single number; the yearly columns above combine twelve monthly fits (medians for the levels, summed squared errors for the Gains) and do not satisfy it. The next cell checks it month by month.
 
 In 2023 even the ceiling was small (0.04 for calls, 0.11 for puts, against 0.17–0.41 in 2011–2021): there was little relation left to hedge.
 """),
@@ -1477,15 +1504,18 @@ print(f"losing months: {(G_c < 0).sum()}; of these, fitted level more than 2x th
 P = pd.read_csv(R / "walkforward/published_comparison.csv")
 P[P.rule == "R2"].pivot_table(index=["window", "period", "sample"], columns="cp", values=["pooled", "mean_of_monthly"]).round(3)"""),
     md(r"""
-**Reading.** On the overlapping Hull and White years, our pooled 2013–2015 Gains with 36-month fits are 0.22 / 0.25, while Hull and White report mean monthly Gains of 0.26 / 0.23 over 2007–2015.
+**Reading.** With 36-month fits over 2013–2015, our mean monthly Gains, Hull and White's aggregation, are 0.10 / 0.09, against their 0.26 / 0.23 over January 2007–August 2015; our pooled Gains are 0.22 / 0.25.
 
-Their monthly averaging makes our Gains look lower, not higher: our mean of monthly Gains on 2013–2015 is 0.10 / 0.09. Our data begin in 2010, so their 2007–2009 is not in our data. With 36-month fits, our first test month is 2013-01, so their 2007–2012 test months have no counterpart in this comparison. With 12-month fits, the overlap is 2011–2015. The comparison is therefore of different periods.
+Our data begin in 2010, so their 2007–2009 is not in our data. With 36-month fits, our first test month is 2013-01, so their 2007–2012 test months have no counterpart in this comparison. With 12-month fits, the overlap is 2011–2015. Our overlap period (`HW overlap`) runs to December 2015, theirs to August 2015. The samples and periods differ, and the gap in mean monthly Gains remains unexplained.
 
 Against Ruf and Wang (their period is mid-2012 to mid-2019; our out-of-the-money comparison with 36-month fits covers January 2013 to June 2019), our puts gain 0.20 against their 0.17, and our calls fall short (0.15 against 0.23).
 
-Our lower headline reflects the period (2017, 2018 and 2022–2023 are weak years), the 12-month window (pooled over mid-2012 to mid-2019, about half the 36-month Gain: 0.08 against 0.14–0.17), and in-the-money calls (about half our call sample; notebook 01). The last is the smallest of the three: restricting to out-of-the-money options raises the pooled 2011–2019 Gain only from 0.119 to 0.130 (calls) and 0.112 to 0.132 (puts). These are readings of the table, not a decomposition.
+Our pooled estimates vary with the period (2017, 2018 and 2022–2023 are weak years), the 12-month window (pooled over mid-2012 to mid-2019, about half the 36-month Gain: 0.08 against 0.14–0.17), and in-the-money calls (about half our call sample; notebook 01). Restricting to out-of-the-money options raises the pooled 2011–2019 Gain only from 0.119 to 0.130 (calls) and 0.112 to 0.132 (puts). These are readings of the table, not a decomposition.
 
-The volume rule is not the main cause: dropping it (`no volume rule`) moves our pooled Gains by 0.01–0.06, in opposite directions for calls and puts.
+Dropping the volume rule (`no volume rule`) also changes the estimates, moving our pooled Gains by 0.01–0.06, in opposite directions for calls and puts.
+"""),
+    md(r"""
+**Takeaway.** The fitted level matters more here than the shape across strikes. Its forecasting error can reverse the Gain, and the gap from the published monthly benchmark remains unexplained.
 """),
 ])
 
@@ -1496,11 +1526,11 @@ NOTEBOOKS["10"] = ("10_books_starvation_held_positions", [
 
 **In the story** (notebook 00, §4.5, §5 and §6): this notebook examines books, held positions and reduced training data, including the theta and horizon assumptions.
 
-**Books.** For SPX calls, the median yearly Gain over 2011–2023 is 0.22 on the book against 0.15 per option, about 1.4 times, because about 70% of an option's squared error is shared by all options on the day. Losses grow too, and the control gains little. Only a book's total correction matters, so on books the fixed scaling roughly ties the minimum-variance delta.
+**Books.** For SPX calls, the median yearly Gain over 2011–2023 is 0.22 on the book against 0.15 per option; on the risk reversal it is 0.04 against 0.16. In the three all-long SPX books, the median share of daily Black–Scholes mean squared error that survives averaging is about 70%. Losses can grow too. The fixed scaling and the minimum-variance delta have similar median performance on these books.
 
-**Held positions.** In 2011–2019 the Gain rises from 12–13% one day at a time to 19–20% over 5 days on the same pairs; on the 10-day paths it rises from 12–15% one day at a time to 24–34%. Losses also grow, in 2021–2023. The five-day mean error exceeds Black–Scholes' by about 0.9 basis points of the index level, not significantly.
+**Held positions.** In 2011–2019 the Gain rises from 12–13% one day at a time to 19–20% over 5 days on the same pairs; on the 10-day paths it rises from 12–15% one day at a time to 24–34%. Over individual years the path Gain exceeds its matched one-session Gain in eight of thirteen years for each type at five days, and seven for calls and eight for puts at ten days; no interval was computed for these differences. Losses can grow too. The five-day mean error exceeds Black–Scholes' by about 0.9 basis points of the index level, with intervals including zero.
 
-**Data starvation.** Three options of each type a day cost only about 0.01 in Gain. Windows below three months lose 0.02–0.07 a year, yet a three-month window would have adapted to 2022 (puts −0.058 → +0.047).
+**Data starvation.** With three options per type per training session, the median yearly Gain relative to the full-data fit is −0.010 for calls and −0.007 for puts. One- and two-month windows lose 0.03–0.07; a three-month window, though better in 2022 (puts −0.058 → +0.047), trailed the 12-month fit in nine of thirteen call years and eight of thirteen put years.
 
 Plan §16.11, §16.13 and §16.14 were specified 2026-11-05 and revised 2026-11-06 before any of them ran. All are descriptive and exploratory; only SPX 2020's verdict is confirmatory. The rules are those of the preamble to §16.11: R1 (Black–Scholes), R2 (Hull–White), R3 (Ruf–Wang fixed), R4 (Ruf–Wang fitted), R6 (delta–vega–vanna), R9 (LightGBM on δ) and P0 (a constant correction).
 
@@ -1541,11 +1571,11 @@ for u in U:
     md(r"""
 **Reading.** For SPX, a dealer hedging a book sees more of the Gain than the per-option numbers suggest; SPY is the same in direction. SPX's median yearly Gain of R2 over Black–Scholes is 0.22 on the call book against 0.15 per option, and 0.17 against 0.12 for puts.
 
-About 70% of an option's squared error survives averaging across a book. That is the day's shared move, which the correction targets; option-specific noise diversifies away. For SPX's call, put and long-volatility books, the common share has a median of about 0.7 and ranges from 0.32 to 0.82 across books and years.
+For each book and year, the common share is the sum of squared daily means of signed Black–Scholes errors divided by the sum of daily mean squared errors. Averaging can reduce option-specific noise. The risk reversal retains much less (median 0.12). For SPX's call, put and long-volatility books, the common share has a median of about 0.7 and ranges from 0.32 to 0.82 across books and years.
 
 The amplification works both ways. In 2022 the SPX put book lost 0.14, against 0.06 per option (the book's interval, [−0.49, +0.13], includes zero). The risk reversal is the control. Its long and short volatility exposures partly offset. It keeps a median 12% of the Black–Scholes squared error, and R2's median yearly Gain is 0.04.
 
-On a book, the fixed scaling roughly ties the minimum-variance delta. Per option, R3 trails R2 on SPX by a median −0.037 (calls) and −0.056 (puts); on the call and put books it is +0.011 and +0.003. The reason is arithmetic: every option's error on a session is divided by the same index level, so differences between hedge rules on a fixed book depend only on the signed average of their hedge ratios. A rule that gets the total correction about right but spreads it wrongly across strikes loses one option at a time, not on the book. R3 still fails when the level changes: SPX's call book under R3 lost 0.11 in 2022 and 0.33 in 2023.
+On a book, the fixed scaling roughly ties the minimum-variance delta. Per option, R3 trails R2 on SPX by a median −0.037 (calls) and −0.056 (puts); on the call and put books it is +0.011 and +0.003. Every option's error on a session is divided by the same index level, so differences in error between hedge rules on a fixed book depend only on their signed average hedge ratios. A rule that gets the total correction about right but spreads it wrongly across strikes loses one option at a time, not on the book. R3 still fails when the level changes: SPX's call book under R3 lost 0.11 in 2022 and 0.33 in 2023.
 """),
     md(r"""
 ## 2. Data starvation (§16.13)
@@ -1578,11 +1608,11 @@ for u in U:
         ax.axhline(0, color="k", lw=0.8); ax.set_title(f"{u.upper()} {'calls' if cp == 'C' else 'puts'}: R2 over R1 by training window")
     plt.tight_layout()"""),
     md(r"""
-**Reading.** The plan's expectation holds: the information is in the number of sessions, not options. On SPX, three options per session and type keep a median yearly Gain of 0.138 (calls) and 0.124 (puts), against 0.151 and 0.120 with every option. Over five seeds the range is 0.130–0.140 and 0.120–0.131. Against the full-data fit on the same pairs, that costs only about 0.01 a year (−0.010 / −0.007).
+**Reading.** As the plan anticipated, retaining sessions appears more important here than retaining many options per session. On SPX, three options per session and type keep a median yearly Gain of 0.138 (calls) and 0.124 (puts), against 0.151 and 0.120 with every option. Over five seeds the range is 0.130–0.140 and 0.120–0.131. Against the full-data fit on the same pairs, that costs only about 0.01 a year (−0.010 / −0.007).
 
-Windows below three months lose 0.02–0.07 a year against the full 12 months (2 months −0.025 / −0.051; 1 month −0.036 / −0.071), cutting the Gain to about 0.09 for calls and 0.03–0.05 for puts.
+One- and two-month windows lose 0.03–0.07 in median yearly Gain against the full 12 months (2 months −0.025 / −0.051; 1 month −0.036 / −0.071), cutting the Gain to about 0.09 for calls and 0.03–0.05 for puts.
 
-Short windows adapt faster to a regime change. In 2022 a 3-month window gave +0.071 and +0.047, against +0.002 and −0.058 on 12 months. That is hindsight on one year, without an interval: the same window did worse in 2021 (0.082 / 0.104 against 0.154 / 0.161) and 2023 (−0.024 / −0.060 against +0.002 / −0.014), and in 2020 the 12-month window was best.
+A three-month window trailed the 12-month fit in nine of thirteen call years and eight of thirteen put years, but did better in 2022: a 3-month window gave +0.071 and +0.047, against +0.002 and −0.058 on 12 months. That is hindsight on one year, without an interval: the same window did worse in 2021 (0.082 / 0.104 against 0.154 / 0.161) and 2023 (−0.024 / −0.060 against +0.002 / −0.014). In 2020 the 12-month window was best for puts and narrowly trailed the six-month window for calls.
 
 No window is best every year. A long window estimates the level precisely but goes stale; a short one tracks it but is noisy. SPY shows the same. R9, a tree learner, loses more than R2 when thinned on SPY and on SPX calls (three options a session: 0.053 against 0.070 for SPY calls, 0.156 against 0.207 for SPY puts, 0.128 against 0.138 for SPX calls). That is consistent with a learner needing more data than three linear coefficients. SPX puts are the exception: there R9 does slightly better than R2 (0.135 against 0.124).
 """),
@@ -1629,15 +1659,16 @@ for u in U:
     md(r"""
 **Reading (SPX).** On 2,271,477 path starts (5- and 10-session paths together), the path code's first-day error equals the walk-forward's exactly. Of eligible paths, 94% (5 sessions) and 89% (10 sessions) complete. Of completed paths, 15% and 25% leave the band at least once. They would have been lost had positions been dropped there, and on the in-band-only subset the Gain is smaller.
 
-On real SPX quotes the Gain grows with the holding period. In 2011–2019, R2 removes 0.185 / 0.200 of a 5-session position's squared error and 0.241 / 0.338 of a 10-session one's, against 0.133 / 0.118 one session at a time on the 5-session pairs (0.149 / 0.120 on the 10-session pairs). In 2020, the Gains are 0.256 / 0.277 (5 sessions) and 0.313 / 0.385 (10). Two mechanisms can contribute: intermediate option marks telescope out of a path's sum, though endpoint quote noise remains, and the spot–volatility move can accumulate over a multi-day sell-off.
+The pooled 2011–2019 comparisons favour longer paths, with considerable variation across years. In 2011–2019, R2 removes 0.185 / 0.200 of a 5-session position's squared error and 0.241 / 0.338 of a 10-session one's, against 0.133 / 0.118 one session at a time on the 5-session pairs (0.149 / 0.120 on the 10-session pairs). In 2020, the Gains are 0.256 / 0.277 (5 sessions) and 0.313 / 0.385 (10). Two mechanisms can contribute: intermediate option marks telescope out of a path's sum, though endpoint quote noise remains, and the spot–volatility move can accumulate over a multi-day sell-off.
 
 Losses grow too: 2021–2023 puts −0.108 over 5 sessions, against +0.012 one session at a time. The fixed scaling falls behind on paths. In 2011–2019 it beats R2 one session at a time on these pairs (0.146 / 0.128), but over 5 sessions it gains less (0.155 / 0.148 against 0.185 / 0.200).
 
-For the long-option position that the error represents, the correction leaves the position slightly longer the index: it under-hedges calls and over-hedges puts. R2's five-session mean error exceeds Black–Scholes' by 0.88 bp of the start-day index level for calls [−0.17, +1.83] and 0.96 bp for puts [−0.29, +2.05] in 2011–2019. That is consistent with earning some of the index's upward drift, and it is not significant.
-
-If the mean P&L is taken as unchanged (the five-session mean errors differ by 0.88 and 0.96 bp, not significantly, but with intervals reaching about 2 bp, so equality is not established), and the reduction in squared error approximates the reduction in variance, a Gain g multiplies the hedged position's Sharpe ratio by about 1/√(1 − g): 1.05 at g = 0.10, 1.08 at 0.15 and 1.15 at 0.25.
+For the long-option position that the error represents, the correction leaves the position slightly longer the index: it under-hedges calls and over-hedges puts. R2's five-session mean error exceeds Black–Scholes' by 0.88 bp of the start-day index level for calls [−0.17, +1.83] and 0.96 bp for puts [−0.29, +2.05] in 2011–2019. That is consistent with earning some of the index's upward drift, and the intervals include zero.
 
 SPY shows the same growth in 2011–2019. But its Greeks exist only for first-day candidates, so its paths are restricted to traded days with at least 14 days to expiry (§15). Only 53% (5 sessions) and 35% (10 sessions) of eligible SPY starts complete, against 94% and 89% for SPX.
+"""),
+    md(r"""
+**Takeaway.** Book composition, holding horizon and training history change the measured improvement. No single window dominates across years.
 """),
 ])
 
@@ -1646,7 +1677,7 @@ NOTEBOOKS["11"] = ("11_single_stocks_and_etfs", [
     md(r"""
 # 11 · Single stocks and ETFs: AAPL, NVDA, TSLA, QQQ and SLV, 2016–2023
 
-**In the story** (notebook 00, §4.5 and §6): among the stocks and ETFs, AAPL gains a little; NVDA, TSLA and SLV gain nothing or lose; and QQQ, a Nasdaq-100 index ETF, behaves like SPX. Two failure modes appear here too: a crash entering the training window, followed by over-correction (the stocks' 2020), and a fixed scaling of delta applied outside the market it was read from (Ruf and Wang's 0.9/1.1 on single stocks).
+**In the story** (notebook 00, §4.5 and §6): AAPL gains a little. NVDA, TSLA and SLV gain little or lose. QQQ, a Nasdaq-100 index ETF, retains positive estimates in 2022 and loses in 2023. These annual results cannot identify the timing of a crash-related training effect. A fixed scaling of delta applied outside the market it was read from (Ruf and Wang's 0.9/1.1 on single stocks) fails here too. In the printed summaries, "significant" denotes a pointwise 95% interval excluding zero; these exploratory counts have no adjustment for multiple comparisons.
 
 Plan §16.15 applies the SPY protocol to five more underlyings. It was specified before any of their outcomes was computed. The analysis is exploratory, with no confirmatory verdict. Yearly and episode intervals are pointwise, without multiplicity adjustment.
 
@@ -1682,7 +1713,7 @@ pd.concat(rows)[["underlying", "variant", "verdict", "G_C", "G_C_lo", "G_C_hi", 
     md(r"""
 **Reading.** None of the five passes H1 in 2020 (H1 requires the 95% lower bound of R2's Gain over Black–Scholes to exceed 0 for calls and puts). AAPL, TSLA and QQQ are Inconclusive. NVDA is Reject (b): both upper bounds are below the 0.05 the plan calls material. SLV is Reject (a): its put interval lies below zero, so R2 is significantly worse than Black–Scholes.
 
-Outside the stress period, AAPL's, NVDA's and QQQ's calls lose significantly. That is consistent with SPX's April 2020 failure, the crash entering the training window and the fits over-correcting afterwards. No monthly evidence is shown here, though, and on SPX itself the rest of 2020 gained (calls +0.126).
+Outside the stress period, AAPL's, NVDA's and QQQ's calls lose significantly. The annual and stress-period summaries cannot establish a monthly over-correction mechanism. Earnings announcements were not isolated.
 """),
     md("## The walk-forward: Gain over Black–Scholes by year"),
     code("""
@@ -1700,7 +1731,7 @@ pd.concat(med).pivot_table(index=["underlying", "window"], columns=["rule", "cp"
     md(r"""
 **Reading.** The single stocks gain little or lose. The medians cover 2017–2023, 2019–2023 and 2021–2023 for the 12-, 36- and 60-month fits, respectively. AAPL's median yearly Gain of R2 is 0.04–0.06 for calls with 12- and 36-month fits (0.023 with 60) and at most 0.02 for puts. NVDA and TSLA are near zero or negative.
 
-QQQ, an index ETF, behaves like SPX: 0.06–0.08 on the 12- and 36-month windows. SLV gains nothing.
+QQQ, an index ETF, has positive median Gains of 0.06–0.08 on the 12- and 36-month windows. SLV gains nothing.
 
 Ruf and Wang's fixed 0.9/1.1 scaling (R3), calibrated to S&P 500 options, is harmful off the index: −0.05 to −0.37 for calls on the stocks with 12-month fits (−0.02 to −0.42 across the 12-, 36- and 60-month windows).
 """),
@@ -1769,6 +1800,9 @@ The risk-reversal book gains 0.22–0.24 for AAPL, TSLA and SLV. That is unlike 
 QQQ's Gain grows with the holding period in 2017–2019 (10 sessions: 0.333 / 0.275, against 0.122 / 0.102 one session), as SPX's does. The stocks are mixed. Most of the five lose on paths in 2020 and 2021–2023.
 
 On every underlying, the path code's first-day errors equal the walk-forward's exactly, and 79–94% of eligible paths complete.
+"""),
+    md(r"""
+**Takeaway.** The SPX findings transfer unevenly across underlyings. These tests leave the contribution of stock-specific events unresolved.
 """),
 ])
 

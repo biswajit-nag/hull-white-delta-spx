@@ -93,7 +93,7 @@ uv run python -I scripts/extra_diagnostics.py
 uv run python -I scripts/run_learners_variants.py 2020
 ```
 
-- **The second argument of `run_test_year.py`** is a label for the run log. For 2020 it is the commit of the pre-registered plan (77b030e). For the dry run on 2019, which tested the script before 2020 was opened, it is `dry-run`.
+- **The second argument of `run_test_year.py`** is a label for the run log. For 2020 it is the commit of the pre-specified plan (77b030e). For the dry run on 2019, which tested the script before 2020 was opened, it is `dry-run`.
 - **Outputs:**
   - `results/rehearsal/`
   - `results/dryrun_2019/`
@@ -250,7 +250,7 @@ After the rebuild, `git status --short results/` lists the tracked tables that c
 
 These differences are expected:
 - **`results/runtime_log.csv`** gains a row for every run.
-- **The `.log` files** record local paths and warnings.
+- **Local run logs** can contain machine-specific paths and warnings. Git ignores untracked `.log` files under `results/`. The retained audit and processing logs contain no local absolute paths.
 - **The tuning logs** (`results/**/r*_trials_*.csv`) differ in Optuna's `datetime_start`, `datetime_complete` and `duration` columns. Each trial's parameters and value are the same.
 - **Notebooks** can differ in cell IDs, execution timestamps, matplotlib's object addresses, pytest's elapsed time and the chunking of printed output, after Level 1 or Stage 7.
 - **External files downloaded later** can change the tables that use them. `check_inputs.py` reports which files differ, and `DATA.md` says what each difference changes. For example, FRED serves ten years of S&P 500 closes, so a later download falls back to Cboe's closes for the earliest dates.

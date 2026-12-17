@@ -2,10 +2,10 @@
 
 *Version 1.0, 2026-11-04. Binding from its commit: it governs the endpoints and procedures, and every later change is logged, dated, in §15.*
 
-**How to read this plan.** The plan is cumulative: the registered text, and a dated log of every change since.
-- **§§1–13** are the confirmatory core, registered as v1.0 (commit 77b030e) before any 2020 hedging outcome was computed. They give the question, the data, the eligibility rules (§5), the hedge rules (§6), the verdict for SPX 2020 (§8), inference (§9) and the rehearsal (§10).
+**How to read this plan.** The plan is cumulative: the original committed text, and a dated log of every change since.
+- **§§1–13** are the confirmatory core, committed as v1.0 (commit 77b030e) before any 2020 hedging outcome was computed. They give the question, the data, the eligibility rules (§5), the hedge rules (§6), the verdict for SPX 2020 (§8), inference (§9) and the rehearsal (§10).
 - **§15, the deviation log,** records every later change, dated, with whether any result had been seen before it. Where a §15 entry changes a rule, it supersedes the text above. Editorial changes to the text are logged there too.
-- **§16** holds the extension specifications, added under §14's rule. All are exploratory, and most were written after 2020 had been seen.
+- **§16** holds the extension specifications, added under §14's rule. All are exploratory; the SPX 2020 verdict remains the sole confirmatory result. Sections 15–16 record the timing and prior exposure of the extensions.
 - **The Status section** below maps each item to its scripts, results and notebook.
 - **Withdrawn from the submission** (§15, 2026-11-06): the regression tree R7, every Heston result and the coverage simulation (§16.12). Their specifications stay as the record.
 - **The results** are told in the notebooks, starting with `notebooks/00_the_story.ipynb`. `EXECUTIVE_SUMMARY.md` is the short account, and `REPRODUCING.md` gives every step of the rebuild.
@@ -39,11 +39,11 @@
 - the light audits of 2015–2018 (§7), and any rules they lead to, are complete and frozen;
 - the §11 tests pass, and the rehearsal (§10) is done.
 
-The run that unblinds 2020 records two commits in the `notes` column of the runtime log: the plan's (v1.0) and the implementation's.
+The run that unblinds 2020 records the original plan, its addendum and the implementation in the runtime log's notes column (77b030e, 22da4ea and b661d6a).
 
-## Status (updated 2026-11-08)
+## Status (updated 2026-12-16)
 
-*Added 2026-11-06 at the author's request, and updated 2026-11-08 for the reruns of 2026-11-07 and the withdrawals (§15). It maps what has run, and where its results are. It changes no specification. Which years each run saw is in `results/year_ledger.csv`; every run's commit and wall time is in `results/runtime_log.csv`.*
+*Added 2026-11-06 at the author's request, updated 2026-11-08 for the reruns and withdrawals, and clarified 2026-12-16 (§15). It maps what has run, and where its results are. It changes no specification. Which years each run saw is in `results/year_ledger.csv`; every run's commit and wall time is in `results/runtime_log.csv`.*
 
 **The story** across all the items below is told in `notebooks/00_the_story.ipynb`, which follows `EXECUTIVE_SUMMARY.md` and recomputes its principal results from `results/`; the notebooks in the last column hold the detail.
 
@@ -64,7 +64,7 @@ The run that unblinds 2020 records two commits in the `notes` column of the runt
 | Single stocks and ETFs (§16.15) | 2026-11-05; revised 11-06 | 2026-11-06 | `build_greeks_stocks.py`, `build_pairs_stocks.py`, `audit_stocks.py`, `run_protocol_stocks.py`, `run_extensions.py` | `results/stocks/<u>/`, `results/extensions/<u>/` | 11 |
 
 **The extensions of §14:**
-1. Pending items of §§1–13: none known.
+1. R7 was specified in v1.0 and run, then withdrawn from the submission (§15). No other core item is known to be pending.
 2. The walk-forward: run.
 3. Short-dated options: run (§16.6).
 4. A spline or varying-coefficient adjustment: not run. The polynomial degrees P0–P8 (§16.8) address the same question.
@@ -75,9 +75,11 @@ The run that unblinds 2020 records two commits in the `notes` column of the runt
 9. SPY: run (§16.1, §16.3).
 10. The jump term: not run.
 
-**Open items** (added 2026-11-06, after a check of this plan against the results; §15):
-- **SPY's held positions** are the restricted version logged in §15 (2026-11-06): its Greeks cover only day-one candidates. The fix, recomputing SPY's Greeks for every quote, is left for after submission.
-- **Heston on fits with no bound hit.** The 2026-11-04 entry in §15 repeats the Heston hedging comparison on the fits with no parameter within 0.1% of a bound. That repetition ran for §16.2's calibration B (2020; `results/heston/gains.csv`, 57 sessions). §16.5, which replaced it, doesn't list it, and it has not been run for B2.
+**Outstanding limitations and withdrawn work** (added 2026-11-06, after a check of this plan against the results; §15):
+- **SPY's held positions** are the restricted version logged in §15 (2026-11-06): its Greeks cover only day-one candidates. A full replication would require recomputing SPY's Greeks for every quote. The reported analysis retains this restriction.
+- **Heston on fits with no bound hit.** The 2026-11-04 entry in §15 repeats the Heston hedging comparison on the fits with no parameter within 0.1% of a bound. That repetition ran for §16.2's calibration B (2020; `264eed1:results/heston/gains.csv`, 57 sessions). §16.5, which replaced it, doesn't list it, and it was never run for B2. The Heston analyses were subsequently withdrawn.
+
+**Withdrawn analyses.** The regression tree gave mixed results across option types. The Heston rules varied substantially by specification, with large losses for some 2020 hedges. The simulation raised concerns about interval coverage under its assumed data-generating process. These analyses were withdrawn before submission and remain outside the reported evidence.
 
 ## 1. Question and scope
 
@@ -562,6 +564,7 @@ They may run once the confirmatory core is complete, before or after submission,
 | 2026-11-07 | §12 | Reporting; no result or specification changes. `EXECUTIVE_SUMMARY.md` (and its PDF) brought into line with the reviewed README and notebooks, in eight places: the plan preceded any 2020 hedging outcome; the robustness variants' agreement is qualified by the interval widths; "may overstate" for the stability counts; the held-position baselines tied to their samples; in-the-money calls the least of the three reasons; late 2018's losses not significant; the quadratic's row in §6 ("small economic differences; some pointwise significant improvements"); and losses can grow over longer horizons. `REPRODUCING.md`: the Stages 3–6 record says it was run by the author's own Claude session, not an independent reader, and puts its 16.5 hours beside the 18 of running every step in turn. | The author's request of 2026-11-07 | — |
 | 2026-11-08 | Preamble, Status, §14's list; `REPRODUCING.md`, `DATA.md`, script headers | Editorial and documentation; no specification or result changes. (1) A "How to read this plan" note at the top. (2) The Status section records the reruns of 2026-11-07, and §14's list marks the withdrawn items. (3) From an independent reading of `REPRODUCING.md` (GPT-6.1 Sol, 2026-11-08, preparing a rerun of Stages 3–7), `REPRODUCING.md` now says three things: later stages read earlier outputs in `data/` without a check; `heston2_hedge.py` reuses its cached Greeks; and Stage 7's `git` commands succeed whatever they show. It also corrects the Stages 3–6 record's command count to 105. (4) `DATA.md` maps its Steps to the Stages. (5) The headers of `tune_r8.py`, `build_interim.py`, `build_pairs_any.py`, `audit_light.py` and `make_figures.py` list their real options and outputs. | The author's request of 2026-11-08 | — |
 | 2026-11-09 | §11; `REPRODUCING.md`, `README.md`, notebook 02 | Documentation; no specification or result changes. (1) `REPRODUCING.md` records the independent rerun of Stages 3–7 (GPT-6.1 Sol, 2026-11-08, from commit ffc2a91): all 111 commands exited 0, every result table matched the committed one, and the only difference outside the expected list was the loss of colour codes in notebook 02's pytest output. (2) The stage times in `REPRODUCING.md` now come from that run, which took 12.2 hours for Stages 3–7, one command at a time; the total in `REPRODUCING.md` and `README.md` becomes about 13 hours, not 18. (3) Notebook 02 runs pytest with `--color=no`, so its output no longer depends on whether pytest writes to a terminal. Only that cell changes, and its output is the same text (44 passed) without colour codes. | The author's request of 2026-11-09 | — |
+| 2026-12-16 | Preamble, Status, §§16.10, 16.15; `README.md`, `EXECUTIVE_SUMMARY.md`, notebooks, `REPRODUCING.md`, repository files | Editorial clarification and repository hygiene; no endpoint, decision rule, analysis or result table changed. (1) Reporting: the reports say "pre-specified" rather than "pre-registered", since the plan's Git timestamps were recorded by the project without independent registration. They distinguish the original design from later exploratory specifications; label the Gain as normalized by the day-one index level and give the 2020 squared-dollar reductions beside it; report the mean monthly Gain beside the pooled one; state that the plan had no advance power calculation; qualify the inference (pointwise intervals, and a withdrawn simulation that suggested under-coverage); and add a validation conclusion. (2) The record: the degree-zero rehearsal was in v1.0. The expanded comparisons of §§16.7–16.8 were committed before their own runs, with earlier outcomes available; at the §16.8 commit the §16.7 test-year runs had finished but its walk-forwards were still running. The first §16.12 simulation ran before the commit containing its initial written specification. For SPY, the January 2019 dry-run fit used 2014 and 2017 in its 60-month training window before the walk-forward (`results/spy/dryrun_2019/coefficients.csv`). Both years count as fit-only. This correction supersedes their held-out labels in §16.3 and `results/spy/year_ledger_spy.csv` and their untouched labels in `results/spy/walkforward/gains_by_year.csv`. Notebook 07 explains the discrepancy. (3) In this plan: "committed" replaces "registered" in the preamble; the unblinding run's commit record names the addendum (22da4ea) too; the Status date, R7's status and the outstanding-limitations heading are updated, with a note on the withdrawn analyses; §16.10's reference to a private note now points to notebook 09, and §16.15's source record to `results/external_manifest.csv`. Historical withdrawn files, including the simulation calibration (`results/simulation/calibration.json`) and the Heston tables, are available at commit 264eed1. (4) Repository: 18 run logs containing local paths are untracked (kept locally) and `results/**/*.log` is ignored; the lecture library's default location no longer names the author's machine. Original dated entries are preserved. | A post-submission review of the 2026-11-09 review's findings, jointly by Claude (Opus 5.5) and GPT-6.3 Astra (xhigh) | Yes: all reported results were available. |
 
 ## 16. Extension specifications (appended under §14's rule)
 
@@ -791,7 +794,7 @@ At the author's request, after every result above had been seen. All descriptive
    - **What is estimated:**
      - R2's (a, b, c);
      - R4's â;
-     - P0's constant c, which equals R2's loss-weighted average correction (`level-and-shape-of-the-correction.md` §3).
+     - P0's constant c, which equals R2's loss-weighted average correction (derivation in notebook 09, under "The level").
    - Each has session-clustered standard errors and, for R2, the correlations between its coefficient estimates.
    - **Summaries per window and coefficient:**
      - the range;
@@ -957,7 +960,7 @@ At the author's request, after every result above had been seen, and before any 
 - **Rates:** r(τ) from the same session's SPX parity curve (§16.1).
 - **Dividends:**
   - TSLA and SLV pay none, so q = 0.
-  - For AAPL, NVDA and QQQ: cash dividends (ex-date and amount) from a public dividend history, with its source and download date in `data/external/SOURCES.csv`. Pricing uses q = the trailing 12 months' dividends over the price, as a continuous yield. Each pair's day-two dividend enters the hedge P&L as `div_next` (§16.3).
+  - For AAPL, NVDA and QQQ: cash dividends (ex-date and amount) from a public dividend history, with its source and download date in the external input record, mirrored in `results/external_manifest.csv`. Pricing uses q = the trailing 12 months' dividends over the price, as a continuous yield. Each pair's day-two dividend enters the hedge P&L as `div_next` (§16.3).
   - If no history can be obtained, q = 0 and `div_next` = 0, flagged.
 - **Implied volatility and Greeks:** our own, as for SPY.
   - Puts use Lecture 12's American CRR tree, with δ, ν and vanna by differences on the tree.
